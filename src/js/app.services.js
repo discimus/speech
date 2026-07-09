@@ -13,71 +13,105 @@ const services = {
             self.selectedVoiceTags.push(tag)
         }
 
-        console.log(self.selectedVoiceTags)
+        localStorage.setItem('speech_sel_tags', JSON.stringify(self.selectedVoiceTags))
 
-        const values = await window.speechSynthesis.getVoices()
-            .filter(t => self.selectedVoiceTags.includes(t.lang))
-            .sort((a, b) => {
-                if (a < b) {
-                    return -1;
-                }
-                if (a > b) {
-                    return 1;
-                }
-                return 0;
-            })
+        const allVoices = window.speechSynthesis.getVoices()
+
+        const values = self.selectedVoiceTags.length > 0
+            ? allVoices
+                .filter(t => self.selectedVoiceTags.includes(t.lang))
+                .sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+            : []
 
         self.voices = [...values]
-        self.voice = values[0]
+        self.voice = values[0] || null
     },
     async configVoicesAsync() {
         const self = this.app
 
-        window.speechSynthesis.addEventListener("voiceschanged", async () => {
-            self.voices = await window.speechSynthesis.getVoices()
-            const langs = self.voices
+        function onVoicesReady() {
+            const allVoices = window.speechSynthesis.getVoices()
+
+            const langs = allVoices
                 .map(t => t.lang)
-                .filter((t, index, array) => array.indexOf(t) === index)
-                .sort((a, b) => {
-                    if (a < b) {
-                        return -1;
-                    }
-                    if (a > b) {
-                        return 1;
-                    }
-                    return 0;
-                })
+                .filter((t, i, arr) => arr.indexOf(t) === i)
+                .sort()
 
             self.voiceTags = langs
-        }, { once: true })
 
-        if (typeof (navigator.clipboard.readText) !== "function") {
+            if (self.selectedVoiceTags && self.selectedVoiceTags.length > 0) {
+                const filtered = allVoices
+                    .filter(t => self.selectedVoiceTags.includes(t.lang))
+                    .sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+
+                if (filtered.length > 0) {
+                    self.voices = [...filtered]
+                    if (!self.voice || !filtered.some(v => v.name === self.voice.name)) {
+                        self.voice = filtered[0]
+                    }
+                    return
+                }
+            }
+
+            function isValidVoice(voice, targets) {
+                return targets.some(t => String(voice.name).toUpperCase().includes(t))
+            }
+
+            const target = ["STEFFAN", "THALITA"]
+            const defaults = allVoices.filter(t => isValidVoice(t, target))
+            if (defaults.length > 0) {
+                self.voices = [...defaults]
+                self.voice = defaults[0]
+            }
+        }
+
+        window.speechSynthesis.addEventListener("voiceschanged", onVoicesReady, { once: true })
+
+        if (typeof navigator.clipboard.readText !== "function") {
             self.buttonSpeechTextContent = "Speech"
         }
 
-        function isValidVoice(voice, targets) {
-            return targets.some(t => String(voice.name).toUpperCase().includes(t))
-        }
-
-        let target = ["STEFFAN", "THALITA"]
-
         try {
-            self.voices = window.speechSynthesis.getVoices().filter(t => isValidVoice(t, target))
+            const allVoices = window.speechSynthesis.getVoices()
+
+            const langs = allVoices
+                .map(t => t.lang)
+                .filter((t, i, arr) => arr.indexOf(t) === i)
+                .sort()
+            self.voiceTags = langs
+
+            if (self.selectedVoiceTags && self.selectedVoiceTags.length > 0) {
+                const filtered = allVoices
+                    .filter(t => self.selectedVoiceTags.includes(t.lang))
+                    .sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+
+                if (filtered.length > 0) {
+                    self.voices = [...filtered]
+                    self.voice = filtered[0]
+                    return
+                }
+            }
+
+            function isValidVoice(voice, targets) {
+                return targets.some(t => String(voice.name).toUpperCase().includes(t))
+            }
+
+            const target = ["STEFFAN", "THALITA"]
+            self.voices = allVoices.filter(t => isValidVoice(t, target))
             self.voice = self.voices.filter(t => isValidVoice(t, target))[0]
 
-            if (self.voice == undefined) {
+            if (self.voice == null) {
                 throw "Fail"
             }
         } catch {
-            window.speechSynthesis.addEventListener("voiceschanged", () => self.voices = window.speechSynthesis.getVoices().filter(t => isValidVoice(t, target)), { once: true })
-            window.speechSynthesis.addEventListener("voiceschanged", () => self.voice = self.voices[0], { once: true })
+            window.speechSynthesis.addEventListener("voiceschanged", () => onVoicesReady(), { once: true })
         }
     },
     async speechAsync() {
         const self = this.app
 
         try {
-            if (typeof (navigator.clipboard.readText) === "function") {
+            if (typeof navigator.clipboard.readText === "function") {
                 const temp = await navigator.clipboard.readText()
                 self.speechContent = temp
             }
@@ -92,20 +126,29 @@ const services = {
             .replaceAll("\r", " ")
             .replaceAll("\n", " ")
 
+        if (!content || content.trim().length === 0) return
+
+        window.speechSynthesis.cancel()
+
         const utterance = new SpeechSynthesisUtterance(content)
 
-        utterance.voice = self.voice
-        utterance.lang = self.voice.lang
+        if (self.voice) {
+            utterance.voice = self.voice
+            utterance.lang = self.voice.lang
+        }
         utterance.rate = self.speed
 
         self.statusMessage = "On"
 
         utterance.onend = () => self.statusMessage = ""
+        utterance.onerror = () => self.statusMessage = ""
 
         window.speechSynthesis.speak(utterance)
-        window.speechSynthesis.addEventListener("end", () => console.log(123))
     },
     abort() {
         window.speechSynthesis.cancel()
+        if (this.app) {
+            this.app.statusMessage = ""
+        }
     }
 }

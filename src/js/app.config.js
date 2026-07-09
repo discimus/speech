@@ -1,19 +1,26 @@
 const appConfig = {
     data() {
         return {
-            selectedVoiceTags: [],
+            selectedVoiceTags: JSON.parse(localStorage.getItem('speech_sel_tags')) || [],
             voiceTags: [],
             voices: [],
             voice: null,
-            speed: 1,
+            speed: parseFloat(localStorage.getItem('speech_speed')) || 1,
             speechContent: "",
             buttonSpeechTextContent: "Paste and speech",
-            statusMessage: ""
+            statusMessage: "",
+            theme: localStorage.getItem('speech_theme') || 'light'
         }
     },
     async mounted() {
         services.useApp(this)
+        this.applyTheme()
         await services.configVoicesAsync()
+    },
+    watch: {
+        speed(val) {
+            localStorage.setItem('speech_speed', val)
+        }
     },
     methods: {
         async speech() {
@@ -24,6 +31,70 @@ const appConfig = {
         },
         async handleTagVoiceClick(tag) {
             await services.updateLanguageListBySelectedTag(tag)
+        },
+        toggleTheme() {
+            this.theme = this.theme === 'light' ? 'dark' : 'light'
+            localStorage.setItem('speech_theme', this.theme)
+            this.applyTheme()
+        },
+        applyTheme() {
+            if (this.theme === 'dark') {
+                document.documentElement.classList.add('dark')
+            } else {
+                document.documentElement.classList.remove('dark')
+            }
+        },
+        getFlagEmoji(countryCode) {
+            const codePoints = countryCode
+                .toUpperCase()
+                .split('')
+                .map(ch => 127397 + ch.charCodeAt(0))
+            return String.fromCodePoint(...codePoints)
+        },
+        getFlagByLang(lang) {
+            if (!lang) return ''
+            const parts = lang.split(/[-_]/)
+            if (parts.length > 1) {
+                const country = parts[parts.length - 1].toUpperCase()
+                if (country.length === 2 && /^[A-Z]{2}$/.test(country)) {
+                    return this.getFlagEmoji(country)
+                }
+            }
+            const fallback = {
+                en: '\u{1F1FA}\u{1F1F8}',
+                pt: '\u{1F1F5}\u{1F1F9}',
+                es: '\u{1F1EA}\u{1F1F8}',
+                fr: '\u{1F1EB}\u{1F1F7}',
+                it: '\u{1F1EE}\u{1F1F9}',
+                de: '\u{1F1E9}\u{1F1EA}',
+                ja: '\u{1F1EF}\u{1F1F5}',
+                ko: '\u{1F1F0}\u{1F1F7}',
+                zh: '\u{1F1E8}\u{1F1F3}',
+                ru: '\u{1F1F7}\u{1F1FA}',
+                nl: '\u{1F1F3}\u{1F1F1}',
+                pl: '\u{1F1F5}\u{1F1F1}',
+                tr: '\u{1F1F9}\u{1F1F7}',
+                ar: '\u{1F1F8}\u{1F1E6}',
+                hi: '\u{1F1EE}\u{1F1F3}',
+                th: '\u{1F1F9}\u{1F1ED}',
+                sv: '\u{1F1F8}\u{1F1EA}',
+                da: '\u{1F1E9}\u{1F1F0}',
+                fi: '\u{1F1EB}\u{1F1EE}',
+                no: '\u{1F1F3}\u{1F1F4}',
+                cs: '\u{1F1E8}\u{1F1FF}',
+                hu: '\u{1F1ED}\u{1F1FA}',
+                ro: '\u{1F1F7}\u{1F1F4}',
+                sk: '\u{1F1F8}\u{1F1F0}',
+                uk: '\u{1F1FA}\u{1F1E6}',
+                id: '\u{1F1EE}\u{1F1E9}',
+                ms: '\u{1F1F2}\u{1F1FE}',
+                vi: '\u{1F1FB}\u{1F1F3}',
+                he: '\u{1F1EE}\u{1F1F1}',
+                el: '\u{1F1EC}\u{1F1F7}',
+                ca: '\u{1F1E8}\u{1F1E6}'
+            }
+            const langLower = (parts[0] || '').toLowerCase()
+            return fallback[langLower] || '\u{1F310}'
         }
     }
 }

@@ -1,63 +1,205 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Speech</title>
+    <title>Speech AI &mdash; Sintetizador de Voz</title>
     <link rel="shortcut icon" href="assets/megaphone.png" type="image/x-icon">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            font-family: var(--font-sans);
+        }
+
+        /* ── Material scrollbar ── */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb {
+            background: hsl(0 0% 0% / .12);
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover { background: hsl(0 0% 0% / .24); }
+        .dark ::-webkit-scrollbar-thumb { background: hsl(0 0% 100% / .12); }
+        .dark ::-webkit-scrollbar-thumb:hover { background: hsl(0 0% 100% / .24); }
+
+        /* ── MD3 range slider ── */
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 4px;
+            background: var(--slider-track, #cbd5e1);
+            border-radius: 999px;
+            outline: none;
+        }
+        .dark input[type="range"] { --slider-track: #475569; }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #6366f1;
+            cursor: pointer;
+            transition: box-shadow .15s, transform .15s;
+            box-shadow: 0 2px 8px hsl(239 84% 67% / .35);
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            box-shadow: 0 0 0 10px hsl(239 84% 67% / .15);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border: none;
+            border-radius: 50%;
+            background: #6366f1;
+            cursor: pointer;
+            box-shadow: 0 2px 8px hsl(239 84% 67% / .35);
+        }
+
+        /* ── Speaking pulse ── */
+        @keyframes pulse-ring {
+            0%   { box-shadow: 0 0 0 0 hsl(239 84% 67% / .35); }
+            70%  { box-shadow: 0 0 0 12px hsl(239 84% 67% / 0); }
+            100% { box-shadow: 0 0 0 0 hsl(239 84% 67% / 0); }
+        }
+        .speaking-pulse { position: relative; }
+        .speaking-pulse::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            animation: pulse-ring 1.6s cubic-bezier(.24, 0, .38, 1) infinite;
+        }
+    </style>
+    <script>
+        window.tailwind = { config: { darkMode: 'class' } };
+    </script>
 </head>
 
-<body class="h-auto bg-slate-300">
+<body class="bg-slate-100 dark:bg-slate-950 min-h-screen py-8 px-4 transition-colors duration-300">
     <script src="dist/vuejs/unpkg.com_vue@3.3.4_dist_vue.global.js?v=1695337395"></script>
     <script src="dist/axios/cdn.jsdelivr.net_npm_axios_dist_axios.min.js?v=1695337395"></script>
     <script src="dist/tailwind/3.3.3"></script>
+
     <div id="app" class="m-auto max-w-2xl">
         <div class="container flex flex-col gap-3 p-3">
-            <label class="w-full" for="speed">
-                <span>Paste content above, or just click in 'Paste and speech':</span>
-            </label>
-            <textarea class="p-2 rounded-md" v-model="speechContent" cols="30" rows="8"></textarea>
-            <div class="flex flex-row gap-3">
-                <button class="inline-flex items-center justify-center grow px-6 py-3 text-base font-medium leading-6 text-white whitespace-no-wrap bg-blue-600 border border-blue-700 rounded-md shadow-sm hover:bg-blue-700" data-rounded="rounded-md" data-primary="blue-600" data-primary-reset="{}" @click="speech">
-                    <span v-html="buttonSpeechTextContent">Speech</span>
-                </button>
-                <button class="inline-flex items-center justify-center px-6 py-3 font-medium bg-red-700 text-white bg-gray-100 rounded-md hover:bg-red-800" @click="stop">
-                    <span>Stop</span>
-                </button>
-            </div>
-            <label class="mt-3 w-full" for="speed">
-                <span>Select a language:</span>
-            </label>
-            <div class="flex flex-col gap-3">
-                <select class="p-2 rounded-md" v-model="voice" :key="voices.length" name="select-voice" id="select-voice">
-                    <option v-for="voice in voices" :value="voice" :key="voice.name" v-html="voice.name"></option>
-                </select>
-            </div>
-            <label class="mt-3 w-full" for="speed">
-                <span>Select a speech speed:</span>
-            </label>
-            <div class="flex flex-col gap-3">
-                <input type="range" min="0.5" max="2" step="0.1" v-model="speed" name="speed" id="speed">
-                <div class="flex flex-row flex-wrap justify-baseline align-baseline gap-3">
-                    <label class="whitespace-nowrap w-20" for="speed">
-                        <span>Speed: <b v-html="speed"></b></span>
-                    </label>
-                    <b class="text-green-600" v-html="statusMessage"></b>
+
+            <!-- ── Cabeçalho com logo e alternador de tema ── -->
+            <div class="flex items-center justify-between mb-1">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-slate-800 border border-indigo-100 dark:border-slate-700 flex items-center justify-center p-2 shadow-sm">
+                        <img src="assets/megaphone.png" class="w-full h-full object-contain" alt="Logo">
+                    </div>
+                    <div class="leading-tight">
+                        <p class="text-lg font-extrabold text-slate-800 dark:text-slate-100 tracking-tight">Speech AI</p>
+                        <p class="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Sintetizador de Voz</p>
+                    </div>
                 </div>
+                <button @click="toggleTheme"
+                    class="p-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-sm transition-colors duration-200 flex items-center justify-center"
+                    :title="theme === 'light' ? 'Ativar Modo Escuro' : 'Ativar Modo Claro'">
+                    <span class="material-symbols-rounded text-xl select-none">{{ theme === 'light' ? 'dark_mode' : 'light_mode' }}</span>
+                </button>
             </div>
-            <label class="w-full" for="speed">
-                <span>Available languages (default is en-US and pt-BR) choose one or many:</span>
-            </label>
-            <div class="p-3 rounded-md flex flex-row flex-wrap gap-1 bg-slate-200">
-                <div v-for="tag in voiceTags">
-                    <input type="checkbox" :id="tag" class="peer hidden">
-                    <label  @click="handleTagVoiceClick(tag)" v-html="tag" :for="tag" class="h-fit w-fit select-none bg-blue-100 peer-checked:bg-blue-600 peer-checked:text-blue-100 hover:bg-blue-200 text-blue-800 text-xs font-semibold me-2 px-2.5 py-0.5 rounded-sm border border-blue-400 inline-flex items-center justify-center"></a>
+
+            <!-- ══ card principal ══ -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 dark:border-slate-800 shadow-xl dark:shadow-none p-5 flex flex-col gap-4 transition-colors duration-300">
+
+                <!-- 1️⃣ label + textarea -->
+                <label class="w-full text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <span class="material-symbols-rounded text-indigo-500 dark:text-indigo-400 text-lg">edit_note</span>
+                    <span>Cole o conteúdo abaixo ou clique em "Falar Texto":</span>
+                </label>
+                <textarea class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 focus:bg-white dark:focus:bg-slate-950 focus:border-indigo-500 dark:focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10 dark:focus:ring-indigo-400/10 outline-none transition-all duration-200 text-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 text-sm font-medium resize-y leading-relaxed shadow-inner"
+                    v-model="speechContent" cols="30" rows="8"
+                    placeholder="Escreva algo ou clique em &quot;Falar Texto&quot; para colar automaticamente da área de transferência..."></textarea>
+
+                <!-- 2️⃣ botões -->
+                <div class="flex flex-row gap-3">
+                    <button @click="speech"
+                        class="inline-flex items-center justify-center gap-2 grow px-5 py-3 text-sm font-bold text-white bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 dark:from-indigo-500 dark:to-violet-500 dark:hover:from-indigo-600 dark:hover:to-violet-600 rounded-xl shadow-md shadow-indigo-500/15 dark:shadow-none hover:shadow-lg hover:shadow-indigo-500/20 dark:hover:shadow-none transition-all duration-200 active:scale-[.97]">
+                        <span class="material-symbols-rounded text-lg">{{ buttonSpeechTextContent.toLowerCase().indexOf('paste') >= 0 ? 'content_paste' : 'volume_up' }}</span>
+                        <span>{{ buttonSpeechTextContent }}</span>
+                    </button>
+                    <button @click="stop"
+                        class="inline-flex items-center justify-center gap-1.5 px-5 py-3 text-sm font-bold bg-rose-50 dark:bg-rose-50/10 hover:bg-rose-100 dark:hover:bg-rose-50/20 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/30 rounded-xl transition-colors duration-200 active:scale-[.97]">
+                        <span class="material-symbols-rounded text-lg">stop</span>
+                        <span>Parar</span>
+                    </button>
                 </div>
-            </div>
+
+                <!-- 3️⃣ seletor de voz -->
+                <label class="mt-1 w-full text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <span class="material-symbols-rounded text-indigo-500 dark:text-indigo-400 text-lg">record_voice_over</span>
+                    <span>Selecione uma voz / idioma:</span>
+                </label>
+                <div class="flex flex-col gap-3">
+                    <div class="relative flex items-center">
+                        <span class="material-symbols-rounded absolute left-4 text-slate-400 dark:text-slate-500 pointer-events-none text-lg">face</span>
+                        <select class="w-full pl-11 pr-10 py-3 bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-200 text-sm font-semibold focus:ring-4 focus:ring-indigo-500/10 dark:focus:ring-indigo-400/10 focus:border-indigo-500 dark:focus:border-indigo-400 outline-none appearance-none transition-all duration-200 cursor-pointer"
+                            v-model="voice" :key="voices.length" name="select-voice" id="select-voice">
+                            <option v-for="v in voices" :value="v" :key="v.name">
+                                {{ getFlagByLang(v.lang) }} &ensp; {{ v.name }}
+                            </option>
+                        </select>
+                        <span class="material-symbols-rounded absolute right-4 text-slate-400 dark:text-slate-500 pointer-events-none text-lg">expand_more</span>
+                    </div>
+                </div>
+
+                <!-- 4️⃣ velocidade -->
+                <label class="mt-1 w-full text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <span class="material-symbols-rounded text-indigo-500 dark:text-indigo-400 text-lg">speed</span>
+                    <span>Selecione a velocidade da fala:</span>
+                </label>
+                <div class="flex flex-col gap-3">
+                    <div class="flex flex-col gap-3 p-4 bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800 rounded-xl">
+                        <input type="range" min="0.5" max="2" step="0.1" v-model="speed" name="speed" id="speed" class="cursor-pointer">
+                        <div class="flex flex-row flex-wrap justify-between items-center gap-3 text-xs text-slate-500 dark:text-slate-400 font-semibold px-0.5">
+                            <span class="whitespace-nowrap flex items-center gap-1">
+                                Velocidade:
+                                <b class="text-indigo-600 dark:text-indigo-400 text-sm font-extrabold">{{ speed }}x</b>
+                            </span>
+                            <span class="flex items-center gap-2">
+                                <span v-if="statusMessage === 'On'" class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                                <b v-if="statusMessage === 'On'" class="text-emerald-600 dark:text-emerald-400 uppercase tracking-wide">Reproduzindo</b>
+                                <b v-else class="text-slate-400 dark:text-slate-500 uppercase tracking-wide">Aguardando</b>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5️⃣ chips de idioma -->
+                <label class="w-full text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <span class="material-symbols-rounded text-indigo-500 dark:text-indigo-400 text-lg">translate</span>
+                    <span>Idiomas disponíveis (padrão: en-US e pt-BR) — escolha um ou vários:</span>
+                </label>
+                <div class="p-3 rounded-xl flex flex-row flex-wrap gap-1.5 bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 max-h-44 overflow-y-auto">
+                    <div v-for="tag in voiceTags" :key="tag">
+                        <button @click="handleTagVoiceClick(tag)"
+                            class="h-8 px-3 select-none rounded-full border text-xs font-bold inline-flex items-center gap-1.5 transition-all duration-200 active:scale-95"
+                            :class="selectedVoiceTags.includes(tag)
+                                ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 dark:from-indigo-500 dark:to-indigo-600 text-white border-transparent shadow-sm shadow-indigo-500/15 dark:shadow-none'
+                                : 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'">
+                            <span class="text-sm">{{ getFlagByLang(tag) }}</span>
+                            <span>{{ tag }}</span>
+                            <span v-if="selectedVoiceTags.includes(tag)" class="material-symbols-rounded text-sm">check</span>
+                        </button>
+                    </div>
+                </div>
+
+            </div><!-- /card -->
         </div>
     </div>
+
     <script src="src/js/app.services.js?v=20260531"></script>
     <script src="src/js/app.config.js?v=20260531"></script>
     <script src="src/js/app.bootstrap.js?v=20260531"></script>
