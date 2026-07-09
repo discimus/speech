@@ -76,6 +76,14 @@
                         <span class="material-symbols-rounded text-lg">{{ buttonSpeechTextContent.toLowerCase().indexOf('paste') >= 0 ? 'content_paste' : 'volume_up' }}</span>
                         <span>{{ buttonSpeechTextContent }}</span>
                     </button>
+                    <button @click="speakContentOnly"
+                        class="inline-flex items-center justify-center gap-1 px-3 py-3 text-sm font-bold rounded-xl transition-colors duration-200 active:scale-[.97]"
+                        style="background: var(--surface-raised); color: var(--text-label); border: 1px solid var(--border-light);"
+                        @mouseenter="e => e.target.style.background = 'var(--border-light)'"
+                        @mouseleave="e => e.target.style.background = 'var(--surface-raised)'"
+                        title="Ouvir conteúdo da caixa de texto">
+                        <span class="material-symbols-rounded text-lg">play_arrow</span>
+                    </button>
                     <button @click="stop"
                         class="inline-flex items-center justify-center gap-1.5 px-5 py-3 text-sm font-bold t-danger t-danger-hover rounded-xl transition-colors duration-200 active:scale-[.97]">
                         <span class="material-symbols-rounded text-lg">stop</span>

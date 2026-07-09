@@ -33,6 +33,9 @@ const appConfig = {
         stop() {
             services.abort()
         },
+        speakContentOnly() {
+            services.speakCurrentContent()
+        },
         async handleTagVoiceClick(tag) {
             await services.updateLanguageListBySelectedTag(tag)
         },
