@@ -45,6 +45,22 @@ const services = {
     async configVoicesAsync() {
         const self = this.app
 
+        function autoPreselectFavorites(allVoices) {
+            if (!self.favoriteVoices || self.favoriteVoices.length === 0) return
+            const favVoices = allVoices.filter(v => self.favoriteVoices.includes(v.name))
+            const favLangs = [...new Set(favVoices.map(v => v.lang))]
+            let changed = false
+            for (const lang of favLangs) {
+                if (!self.selectedVoiceTags.includes(lang)) {
+                    self.selectedVoiceTags.push(lang)
+                    changed = true
+                }
+            }
+            if (changed) {
+                localStorage.setItem('speech_sel_tags', JSON.stringify(self.selectedVoiceTags))
+            }
+        }
+
         function onVoicesReady() {
             const allVoices = window.speechSynthesis.getVoices()
 
@@ -54,6 +70,8 @@ const services = {
                 .sort()
 
             self.voiceTags = sortTagsByFavorite(langs, self.favoriteTags)
+
+            autoPreselectFavorites(allVoices)
 
             if (self.selectedVoiceTags && self.selectedVoiceTags.length > 0) {
                 const filtered = allVoices
@@ -95,6 +113,8 @@ const services = {
                 .filter((t, i, arr) => arr.indexOf(t) === i)
                 .sort()
             self.voiceTags = sortTagsByFavorite(langs, self.favoriteTags)
+
+            autoPreselectFavorites(allVoices)
 
             if (self.selectedVoiceTags && self.selectedVoiceTags.length > 0) {
                 const filtered = allVoices

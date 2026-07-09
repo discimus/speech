@@ -1,7 +1,7 @@
 const appConfig = {
     data() {
         return {
-            selectedVoiceTags: JSON.parse(localStorage.getItem('speech_sel_tags')) || [],
+            selectedVoiceTags: JSON.parse(localStorage.getItem('speech_sel_tags')) || ['en-US', 'pt-BR'],
             voiceTags: [],
             voices: [],
             voice: null,
