@@ -76,6 +76,29 @@ const appConfig = {
         selectVoice(voice) {
             this.voice = voice
         },
+        getLangGroupName(lang) {
+            const base = lang.split(/[-_]/)[0].toLowerCase()
+            const names = {
+                en: 'Inglês', pt: 'Português', es: 'Espanhol', fr: 'Francês',
+                it: 'Italiano', de: 'Alemão', ja: 'Japonês', ko: 'Coreano',
+                zh: 'Chinês', ru: 'Russo', nl: 'Holandês', pl: 'Polonês',
+                tr: 'Turco', ar: 'Árabe', hi: 'Hindi', th: 'Tailandês',
+                sv: 'Sueco', da: 'Dinamarquês', fi: 'Finlandês', no: 'Norueguês',
+                cs: 'Tcheco', hu: 'Húngaro', ro: 'Romeno', sk: 'Eslovaco',
+                uk: 'Ucraniano', id: 'Indonésio', ms: 'Malaio', vi: 'Vietnamita',
+                he: 'Hebraico', el: 'Grego', ca: 'Catalão'
+            }
+            return names[base] || base.toUpperCase()
+        },
+        getGroupedVoiceTags() {
+            const groups = {}
+            for (const tag of this.voiceTags) {
+                const base = tag.split(/[-_]/)[0].toLowerCase()
+                if (!groups[base]) groups[base] = { name: this.getLangGroupName(tag), tags: [] }
+                groups[base].tags.push(tag)
+            }
+            return Object.values(groups)
+        },
         toggleTheme() {
             this.theme = this.theme === 'light' ? 'dark' : 'light'
             localStorage.setItem('speech_theme', this.theme)

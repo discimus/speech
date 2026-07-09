@@ -168,9 +168,11 @@
                     <span class="material-symbols-rounded t-icon-accent text-lg">translate</span>
                     <span>Idiomas disponíveis (padrão: en-US e pt-BR) — escolha um ou vários:</span>
                 </label>
-                <div class="p-3 rounded-xl flex flex-row flex-wrap gap-1.5 t-bg-raised border t-border-light max-h-44 overflow-y-auto">
-                    <div v-for="tag in voiceTags" :key="tag">
-                        <button @click="handleTagVoiceClick(tag)"
+                <div class="p-3 rounded-xl flex flex-col gap-3 t-bg-raised border t-border-light max-h-56 overflow-y-auto">
+                    <div v-for="group in getGroupedVoiceTags()" :key="group.name" class="flex flex-col gap-1">
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest t-text-muted pl-1">{{ group.name }}</span>
+                        <div class="flex flex-row flex-wrap gap-1.5">
+                        <button v-for="tag in group.tags" :key="tag" @click="handleTagVoiceClick(tag)"
                             class="h-8 px-3 select-none rounded-full border text-xs font-bold inline-flex items-center gap-1.5 transition-all duration-200 active:scale-95"
                             :class="selectedVoiceTags.includes(tag)
                                 ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white border-transparent shadow-sm'
@@ -185,6 +187,7 @@
                             </span>
                             <span v-if="selectedVoiceTags.includes(tag)" class="material-symbols-rounded text-sm">check</span>
                         </button>
+                        </div>
                     </div>
                 </div>
 
