@@ -11,65 +11,149 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet">
     <style>
+        /* ══ Design tokens (light) ══ */
         :root {
-            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            --bg-body: #f1f5f9;
+            --surface: #ffffff;
+            --surface-raised: #f8fafc;
+            --surface-input: #f8fafc;
+            --text-heading: #1e293b;
+            --text-label: #334155;
+            --text-body: #1e293b;
+            --text-muted: #64748b;
+            --text-placeholder: #94a3b8;
+            --border-light: #e2e8f0;
+            --border-medium: #cbd5e1;
+            --shadow-card: 0 20px 25px -5px rgba(79, 70, 229, 0.05), 0 8px 10px -6px rgba(79, 70, 229, 0.03);
+            --shadow-btn: 0 4px 6px -1px rgba(79, 70, 229, 0.1), 0 2px 4px -2px rgba(79, 70, 229, 0.08);
+            --shadow-btn-hover: 0 10px 15px -3px rgba(79, 70, 229, 0.12), 0 4px 6px -4px rgba(79, 70, 229, 0.08);
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --primary-soft: #eef2ff;
+            --primary-soft-hover: #e0e7ff;
+            --primary-border: #c7d2fe;
+            --icon-accent: #6366f1;
+            --icon-muted: #94a3b8;
+            --chip-bg: #ffffff;
+            --chip-hover: #f1f5f9;
+            --chip-text: #475569;
+            --chip-border: #e2e8f0;
+            --danger-bg: #fff1f2;
+            --danger-hover: #ffe4e6;
+            --danger-text: #e11d48;
+            --danger-border: #fecdd3;
+            --logo-bg: #eef2ff;
+            --logo-border: #e0e7ff;
+            --scrollbar-thumb: #cbd5e1;
+            --scrollbar-thumb-hover: #94a3b8;
+            --range-track: #e2e8f0;
+            --range-thumb: #6366f1;
+            --range-thumb-hover: #4f46e5;
+            --range-ring: hsla(239, 84%, 67%, 0.15);
+            --play-from: #4f46e5;
+            --play-to: #7c3aed;
+            --play-hover-from: #4338ca;
+            --play-hover-to: #6d28d9;
+            --focus-ring: rgba(99, 102, 241, 0.1);
+            --focus-border: #6366f1;
         }
 
+        /* ══ Design tokens (dark) ══ */
+        .dark {
+            --bg-body: #020617;
+            --surface: #0f172a;
+            --surface-raised: #1e293b;
+            --surface-input: #020617;
+            --text-heading: #f1f5f9;
+            --text-label: #cbd5e1;
+            --text-body: #e2e8f0;
+            --text-muted: #64748b;
+            --text-placeholder: #64748b;
+            --border-light: #1e293b;
+            --border-medium: #334155;
+            --shadow-card: none;
+            --shadow-btn: none;
+            --shadow-btn-hover: none;
+            --primary: #6366f1;
+            --primary-hover: #818cf8;
+            --primary-soft: #1e1b4b;
+            --primary-soft-hover: #312e81;
+            --primary-border: #312e81;
+            --icon-accent: #818cf8;
+            --icon-muted: #64748b;
+            --chip-bg: #1e293b;
+            --chip-hover: #334155;
+            --chip-text: #cbd5e1;
+            --chip-border: #334155;
+            --danger-bg: #2d1520;
+            --danger-hover: #3d1a28;
+            --danger-text: #fb7185;
+            --danger-border: #3d1f2d;
+            --logo-bg: #1e1b4b;
+            --logo-border: #312e81;
+            --scrollbar-thumb: #475569;
+            --scrollbar-thumb-hover: #64748b;
+            --range-track: #334155;
+            --range-thumb: #818cf8;
+            --range-thumb-hover: #6366f1;
+            --range-ring: hsla(239, 84%, 67%, 0.25);
+            --play-from: #6366f1;
+            --play-to: #8b5cf6;
+            --play-hover-from: #818cf8;
+            --play-hover-to: #a78bfa;
+            --focus-ring: rgba(99, 102, 241, 0.15);
+            --focus-border: #818cf8;
+        }
+
+        /* ══ Base ══ */
         body {
-            font-family: var(--font-sans);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-body);
+            transition: background .25s;
         }
 
-        /* ── Material scrollbar ── */
+        /* ══ Scrollbar ══ */
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb {
-            background: hsl(0 0% 0% / .12);
-            border-radius: 999px;
-        }
-        ::-webkit-scrollbar-thumb:hover { background: hsl(0 0% 0% / .24); }
-        .dark ::-webkit-scrollbar-thumb { background: hsl(0 0% 100% / .12); }
-        .dark ::-webkit-scrollbar-thumb:hover { background: hsl(0 0% 100% / .24); }
+        ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); }
 
-        /* ── MD3 range slider ── */
+        /* ══ Range slider ══ */
         input[type="range"] {
             -webkit-appearance: none;
             width: 100%;
             height: 4px;
-            background: var(--slider-track, #cbd5e1);
+            background: var(--range-track);
             border-radius: 999px;
             outline: none;
         }
-        .dark input[type="range"] { --slider-track: #475569; }
-
         input[type="range"]::-webkit-slider-thumb {
             -webkit-appearance: none;
-            width: 20px;
-            height: 20px;
+            width: 20px; height: 20px;
             border-radius: 50%;
-            background: #6366f1;
+            background: var(--range-thumb);
             cursor: pointer;
             transition: box-shadow .15s, transform .15s;
-            box-shadow: 0 2px 8px hsl(239 84% 67% / .35);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
         }
         input[type="range"]::-webkit-slider-thumb:hover {
             transform: scale(1.15);
-            box-shadow: 0 0 0 10px hsl(239 84% 67% / .15);
+            background: var(--range-thumb-hover);
+            box-shadow: 0 0 0 10px var(--range-ring);
         }
         input[type="range"]::-moz-range-thumb {
-            width: 20px;
-            height: 20px;
-            border: none;
-            border-radius: 50%;
-            background: #6366f1;
+            width: 20px; height: 20px;
+            border: none; border-radius: 50%;
+            background: var(--range-thumb);
             cursor: pointer;
-            box-shadow: 0 2px 8px hsl(239 84% 67% / .35);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
         }
 
-        /* ── Speaking pulse ── */
+        /* ══ Speaking pulse ══ */
         @keyframes pulse-ring {
-            0%   { box-shadow: 0 0 0 0 hsl(239 84% 67% / .35); }
-            70%  { box-shadow: 0 0 0 12px hsl(239 84% 67% / 0); }
-            100% { box-shadow: 0 0 0 0 hsl(239 84% 67% / 0); }
+            0%   { box-shadow: 0 0 0 0 var(--focus-ring); }
+            70%  { box-shadow: 0 0 0 12px transparent; }
+            100% { box-shadow: 0 0 0 0 transparent; }
         }
         .speaking-pulse { position: relative; }
         .speaking-pulse::after {
@@ -79,13 +163,40 @@
             border-radius: inherit;
             animation: pulse-ring 1.6s cubic-bezier(.24, 0, .38, 1) infinite;
         }
+
+        /* ══ Reusable themed atom classes ══ */
+        .t-bg-body       { background: var(--bg-body); }
+        .t-bg-surface    { background: var(--surface); }
+        .t-bg-raised     { background: var(--surface-raised); }
+        .t-bg-input      { background: var(--surface-input); }
+        .t-text-heading  { color: var(--text-heading); }
+        .t-text-label    { color: var(--text-label); }
+        .t-text-body     { color: var(--text-body); }
+        .t-text-muted    { color: var(--text-muted); }
+        .t-border-light  { border-color: var(--border-light); }
+        .t-border-medium { border-color: var(--border-medium); }
+        .t-shadow-card   { box-shadow: var(--shadow-card); }
+        .t-shadow-btn    { box-shadow: var(--shadow-btn); }
+        .t-shadow-btn-hover:hover { box-shadow: var(--shadow-btn-hover); }
+        .t-icon-accent   { color: var(--icon-accent); }
+        .t-icon-muted    { color: var(--icon-muted); }
+        .t-logo          { background: var(--logo-bg); border-color: var(--logo-border); }
+        .t-chip          { background: var(--chip-bg); color: var(--chip-text); border-color: var(--chip-border); }
+        .t-chip-hover:hover { background: var(--chip-hover); }
+        .t-danger        { background: var(--danger-bg); color: var(--danger-text); border-color: var(--danger-border); }
+        .t-danger-hover:hover  { background: var(--danger-hover); }
+        .t-primary-soft  { background: var(--primary-soft); color: var(--primary); border-color: var(--primary-border); }
+        .t-placeholder::placeholder { color: var(--text-placeholder); }
+
+        /* focus ring for inputs */
+        .t-focus-ring:focus {
+            border-color: var(--focus-border);
+            box-shadow: 0 0 0 4px var(--focus-ring);
+        }
     </style>
-    <script>
-        window.tailwind = { config: { darkMode: 'class' } };
-    </script>
 </head>
 
-<body class="bg-slate-100 dark:bg-slate-950 min-h-screen py-8 px-4 transition-colors duration-300">
+<body class="min-h-screen py-8 px-4">
     <script src="dist/vuejs/unpkg.com_vue@3.3.4_dist_vue.global.js?v=1695337395"></script>
     <script src="dist/axios/cdn.jsdelivr.net_npm_axios_dist_axios.min.js?v=1695337395"></script>
     <script src="dist/tailwind/3.3.3"></script>
@@ -93,102 +204,109 @@
     <div id="app" class="m-auto max-w-2xl">
         <div class="container flex flex-col gap-3 p-3">
 
-            <!-- ── Cabeçalho com logo e alternador de tema ── -->
+            <!-- ── Header ── -->
             <div class="flex items-center justify-between mb-1">
                 <div class="flex items-center gap-2.5">
-                    <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-slate-800 border border-indigo-100 dark:border-slate-700 flex items-center justify-center p-2 shadow-sm">
+                    <div class="w-10 h-10 rounded-xl t-logo border flex items-center justify-center p-2 shadow-sm">
                         <img src="assets/megaphone.png" class="w-full h-full object-contain" alt="Logo">
                     </div>
                     <div class="leading-tight">
-                        <p class="text-lg font-extrabold text-slate-800 dark:text-slate-100 tracking-tight">Speech AI</p>
-                        <p class="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Sintetizador de Voz</p>
+                        <p class="text-lg font-extrabold t-text-heading tracking-tight">Speech AI</p>
+                        <p class="text-[10px] font-semibold t-text-muted uppercase tracking-widest">Sintetizador de Voz</p>
                     </div>
                 </div>
                 <button @click="toggleTheme"
-                    class="p-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shadow-sm transition-colors duration-200 flex items-center justify-center"
+                    class="p-2 rounded-xl t-bg-surface t-text-label border t-border-light shadow-sm transition-colors duration-200 flex items-center justify-center"
+                    style="--hover-bg: #e2e8f0"
+                    :style="theme === 'dark' ? {'--hover-bg': '#334155'} : {}"
+                    @mouseenter="e => e.target.style.background = 'var(--hover-bg)'"
+                    @mouseleave="e => e.target.style.background = ''"
                     :title="theme === 'light' ? 'Ativar Modo Escuro' : 'Ativar Modo Claro'">
                     <span class="material-symbols-rounded text-xl select-none">{{ theme === 'light' ? 'dark_mode' : 'light_mode' }}</span>
                 </button>
             </div>
 
-            <!-- ══ card principal ══ -->
-            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 dark:border-slate-800 shadow-xl dark:shadow-none p-5 flex flex-col gap-4 transition-colors duration-300">
+            <!-- ══ Card ══ -->
+            <div class="t-bg-surface rounded-2xl border t-border-light t-shadow-card p-5 flex flex-col gap-4 transition-colors duration-200">
 
-                <!-- 1️⃣ label + textarea -->
-                <label class="w-full text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                    <span class="material-symbols-rounded text-indigo-500 dark:text-indigo-400 text-lg">edit_note</span>
+                <!-- 1️⃣ textarea -->
+                <label class="w-full text-sm font-semibold t-text-label flex items-center gap-1.5">
+                    <span class="material-symbols-rounded t-icon-accent text-lg">edit_note</span>
                     <span>Cole o conteúdo abaixo ou clique em "Falar Texto":</span>
                 </label>
-                <textarea class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 focus:bg-white dark:focus:bg-slate-950 focus:border-indigo-500 dark:focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10 dark:focus:ring-indigo-400/10 outline-none transition-all duration-200 text-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 text-sm font-medium resize-y leading-relaxed shadow-inner"
+                <textarea class="p-3.5 rounded-xl border t-border-light t-bg-input t-text-body t-placeholder t-focus-ring outline-none transition-all duration-200 text-sm font-medium resize-y leading-relaxed shadow-inner"
                     v-model="speechContent" cols="30" rows="8"
                     placeholder="Escreva algo ou clique em &quot;Falar Texto&quot; para colar automaticamente da área de transferência..."></textarea>
 
-                <!-- 2️⃣ botões -->
+                <!-- 2️⃣ buttons -->
                 <div class="flex flex-row gap-3">
                     <button @click="speech"
-                        class="inline-flex items-center justify-center gap-2 grow px-5 py-3 text-sm font-bold text-white bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 dark:from-indigo-500 dark:to-violet-500 dark:hover:from-indigo-600 dark:hover:to-violet-600 rounded-xl shadow-md shadow-indigo-500/15 dark:shadow-none hover:shadow-lg hover:shadow-indigo-500/20 dark:hover:shadow-none transition-all duration-200 active:scale-[.97]">
+                        style="background: linear-gradient(135deg, var(--play-from), var(--play-to));"
+                        class="inline-flex items-center justify-center gap-2 grow px-5 py-3 text-sm font-bold text-white rounded-xl t-shadow-btn t-shadow-btn-hover transition-all duration-200 active:scale-[.97]"
+                        @mouseenter="e => { e.target.style.background = `linear-gradient(135deg, var(--play-hover-from), var(--play-hover-to))` }"
+                        @mouseleave="e => { e.target.style.background = `linear-gradient(135deg, var(--play-from), var(--play-to))` }">
                         <span class="material-symbols-rounded text-lg">{{ buttonSpeechTextContent.toLowerCase().indexOf('paste') >= 0 ? 'content_paste' : 'volume_up' }}</span>
                         <span>{{ buttonSpeechTextContent }}</span>
                     </button>
                     <button @click="stop"
-                        class="inline-flex items-center justify-center gap-1.5 px-5 py-3 text-sm font-bold bg-rose-50 dark:bg-rose-50/10 hover:bg-rose-100 dark:hover:bg-rose-50/20 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/30 rounded-xl transition-colors duration-200 active:scale-[.97]">
+                        class="inline-flex items-center justify-center gap-1.5 px-5 py-3 text-sm font-bold t-danger t-danger-hover rounded-xl transition-colors duration-200 active:scale-[.97]">
                         <span class="material-symbols-rounded text-lg">stop</span>
                         <span>Parar</span>
                     </button>
                 </div>
 
-                <!-- 3️⃣ seletor de voz -->
-                <label class="mt-1 w-full text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                    <span class="material-symbols-rounded text-indigo-500 dark:text-indigo-400 text-lg">record_voice_over</span>
+                <!-- 3️⃣ voice selector -->
+                <label class="mt-1 w-full text-sm font-semibold t-text-label flex items-center gap-1.5">
+                    <span class="material-symbols-rounded t-icon-accent text-lg">record_voice_over</span>
                     <span>Selecione uma voz / idioma:</span>
                 </label>
                 <div class="flex flex-col gap-3">
                     <div class="relative flex items-center">
-                        <span class="material-symbols-rounded absolute left-4 text-slate-400 dark:text-slate-500 pointer-events-none text-lg">face</span>
-                        <select class="w-full pl-11 pr-10 py-3 bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-200 text-sm font-semibold focus:ring-4 focus:ring-indigo-500/10 dark:focus:ring-indigo-400/10 focus:border-indigo-500 dark:focus:border-indigo-400 outline-none appearance-none transition-all duration-200 cursor-pointer"
+                        <span class="material-symbols-rounded absolute left-4 t-icon-muted pointer-events-none text-lg">face</span>
+                        <select class="w-full pl-11 pr-10 py-3 t-bg-input border t-border-light rounded-xl t-text-body text-sm font-semibold t-focus-ring outline-none appearance-none transition-all duration-200 cursor-pointer hover:brightness-95"
                             v-model="voice" :key="voices.length" name="select-voice" id="select-voice">
                             <option v-for="v in voices" :value="v" :key="v.name">
                                 {{ getFlagByLang(v.lang) }} &ensp; {{ v.name }}
                             </option>
                         </select>
-                        <span class="material-symbols-rounded absolute right-4 text-slate-400 dark:text-slate-500 pointer-events-none text-lg">expand_more</span>
+                        <span class="material-symbols-rounded absolute right-4 t-icon-muted pointer-events-none text-lg">expand_more</span>
                     </div>
                 </div>
 
-                <!-- 4️⃣ velocidade -->
-                <label class="mt-1 w-full text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                    <span class="material-symbols-rounded text-indigo-500 dark:text-indigo-400 text-lg">speed</span>
+                <!-- 4️⃣ speed -->
+                <label class="mt-1 w-full text-sm font-semibold t-text-label flex items-center gap-1.5">
+                    <span class="material-symbols-rounded t-icon-accent text-lg">speed</span>
                     <span>Selecione a velocidade da fala:</span>
                 </label>
                 <div class="flex flex-col gap-3">
-                    <div class="flex flex-col gap-3 p-4 bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800 rounded-xl">
+                    <div class="flex flex-col gap-3 p-4 t-bg-raised border t-border-light rounded-xl">
                         <input type="range" min="0.5" max="2" step="0.1" v-model="speed" name="speed" id="speed" class="cursor-pointer">
-                        <div class="flex flex-row flex-wrap justify-between items-center gap-3 text-xs text-slate-500 dark:text-slate-400 font-semibold px-0.5">
+                        <div class="flex flex-row flex-wrap justify-between items-center gap-3 text-xs t-text-muted font-semibold px-0.5">
                             <span class="whitespace-nowrap flex items-center gap-1">
                                 Velocidade:
-                                <b class="text-indigo-600 dark:text-indigo-400 text-sm font-extrabold">{{ speed }}x</b>
+                                <b class="t-icon-accent text-sm font-extrabold">{{ speed }}x</b>
                             </span>
                             <span class="flex items-center gap-2">
                                 <span v-if="statusMessage === 'On'" class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-                                <b v-if="statusMessage === 'On'" class="text-emerald-600 dark:text-emerald-400 uppercase tracking-wide">Reproduzindo</b>
-                                <b v-else class="text-slate-400 dark:text-slate-500 uppercase tracking-wide">Aguardando</b>
+                                <b v-if="statusMessage === 'On'" class="text-emerald-600 uppercase tracking-wide">Reproduzindo</b>
+                                <b v-else class="t-text-muted uppercase tracking-wide">Aguardando</b>
                             </span>
                         </div>
                     </div>
                 </div>
 
-                <!-- 5️⃣ chips de idioma -->
-                <label class="w-full text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                    <span class="material-symbols-rounded text-indigo-500 dark:text-indigo-400 text-lg">translate</span>
+                <!-- 5️⃣ language chips -->
+                <label class="w-full text-sm font-semibold t-text-label flex items-center gap-1.5">
+                    <span class="material-symbols-rounded t-icon-accent text-lg">translate</span>
                     <span>Idiomas disponíveis (padrão: en-US e pt-BR) — escolha um ou vários:</span>
                 </label>
-                <div class="p-3 rounded-xl flex flex-row flex-wrap gap-1.5 bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 max-h-44 overflow-y-auto">
+                <div class="p-3 rounded-xl flex flex-row flex-wrap gap-1.5 t-bg-raised border t-border-light max-h-44 overflow-y-auto">
                     <div v-for="tag in voiceTags" :key="tag">
                         <button @click="handleTagVoiceClick(tag)"
                             class="h-8 px-3 select-none rounded-full border text-xs font-bold inline-flex items-center gap-1.5 transition-all duration-200 active:scale-95"
                             :class="selectedVoiceTags.includes(tag)
-                                ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 dark:from-indigo-500 dark:to-indigo-600 text-white border-transparent shadow-sm shadow-indigo-500/15 dark:shadow-none'
-                                : 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'">
+                                ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white border-transparent shadow-sm'
+                                : 't-chip t-chip-hover'">
                             <span class="text-sm">{{ getFlagByLang(tag) }}</span>
                             <span>{{ tag }}</span>
                             <span v-if="selectedVoiceTags.includes(tag)" class="material-symbols-rounded text-sm">check</span>
