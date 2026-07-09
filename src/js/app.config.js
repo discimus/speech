@@ -12,14 +12,20 @@ const appConfig = {
             theme: localStorage.getItem('speech_theme') || 'light',
             compact: localStorage.getItem('speech_compact') === 'true',
             favoriteTags: JSON.parse(localStorage.getItem('speech_fav_tags')) || [],
-            favoriteVoices: JSON.parse(localStorage.getItem('speech_fav_voices')) || []
+            favoriteVoices: JSON.parse(localStorage.getItem('speech_fav_voices')) || [],
+            focusSpeak: localStorage.getItem('speech_focus_speak') === 'true'
         }
     },
     async mounted() {
         services.useApp(this)
         this.applyTheme()
         this.applyCompact()
+        this.applyFocusSpeak()
+        window.addEventListener('focus', this._onWindowFocus)
         await services.configVoicesAsync()
+    },
+    beforeUnmount() {
+        window.removeEventListener('focus', this._onWindowFocus)
     },
     watch: {
         speed(val) {
@@ -93,6 +99,19 @@ const appConfig = {
             } else {
                 document.documentElement.classList.remove('compact')
             }
+        },
+        toggleFocusSpeak() {
+            this.focusSpeak = !this.focusSpeak
+            localStorage.setItem('speech_focus_speak', this.focusSpeak)
+            this.applyFocusSpeak()
+        },
+        applyFocusSpeak() {
+            // just stores the flag; the listener checks it at runtime
+        },
+        _onWindowFocus() {
+            if (!this.focusSpeak) return
+            if (this.statusMessage === 'On') return
+            services.speakFromClipboard()
         },
         getFlagEmoji(countryCode) {
             const codePoints = countryCode

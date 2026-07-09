@@ -287,6 +287,16 @@ input[type="range"]::-moz-range-thumb {
     box-shadow: 0 0 0 4px var(--focus-ring);
 }
 
+/* ── Focus-speak active toggle ── */
+.focus-speak-on {
+    background: #6366f1 !important;
+    border-color: #6366f1 !important;
+    color: #ffffff !important;
+}
+.focus-speak-on:hover {
+    background: #4f46e5 !important;
+}
+
 /* ── Compact mode ── */
 .compact .py-8  { padding-top: 0.375rem; padding-bottom: 0.375rem; }
 .compact .px-4  { padding-left: 0.375rem; padding-right: 0.375rem; }

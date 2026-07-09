@@ -195,5 +195,44 @@ const services = {
         utterance.onerror = () => self.statusMessage = ""
 
         window.speechSynthesis.speak(utterance)
+    },
+    async speakFromClipboard() {
+        const self = this.app
+
+        try {
+            if (typeof navigator.clipboard.readText === "function") {
+                const temp = await navigator.clipboard.readText()
+                self.speechContent = temp
+            }
+        } catch (e) {
+            console.log(e)
+            return
+        }
+
+        const content = self.speechContent
+            .replaceAll("\-\n", "")
+            .replaceAll(/\-\s+\n/g, "")
+            .replaceAll("\-\t", "")
+            .replaceAll("\r", " ")
+            .replaceAll("\n", " ")
+
+        if (!content || content.trim().length === 0) return
+
+        window.speechSynthesis.cancel()
+
+        const utterance = new SpeechSynthesisUtterance(content)
+
+        if (self.voice) {
+            utterance.voice = self.voice
+            utterance.lang = self.voice.lang
+        }
+        utterance.rate = self.speed
+
+        self.statusMessage = "On"
+
+        utterance.onend = () => self.statusMessage = ""
+        utterance.onerror = () => self.statusMessage = ""
+
+        window.speechSynthesis.speak(utterance)
     }
 }

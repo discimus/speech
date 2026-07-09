@@ -51,6 +51,16 @@
                     :title="compact ? 'Modo Normal' : 'Modo Compacto'">
                     <span class="material-symbols-rounded text-xl select-none">{{ compact ? 'unfold_more' : 'unfold_less' }}</span>
                 </button>
+                <button @click="toggleFocusSpeak"
+                    class="p-2 rounded-xl border shadow-sm transition-colors duration-200 flex items-center justify-center"
+                    :class="focusSpeak ? 'focus-speak-on' : 't-bg-surface t-text-label t-border-light'"
+                    :style="focusSpeak ? {} : (theme === 'dark' ? {'--hover-bg': '#334155'} : {'--hover-bg': '#e2e8f0'})"
+                    @mouseenter="e => { if (!focusSpeak) e.target.style.background = 'var(--hover-bg)' }"
+                    @mouseleave="e => { if (!focusSpeak) e.target.style.background = '' }"
+                    :title="focusSpeak ? 'Auto-falar ao focar: LIGADO' : 'Auto-falar ao focar: DESLIGADO'">
+                    <span class="material-symbols-rounded text-xl select-none" v-if="focusSpeak">hearing</span>
+                    <span class="material-symbols-rounded text-xl select-none" v-else>hearing_disabled</span>
+                </button>
                 </div>
             </div>
 
