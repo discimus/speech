@@ -286,3 +286,40 @@ input[type="range"]::-moz-range-thumb {
     border-color: var(--focus-border);
     box-shadow: 0 0 0 4px var(--focus-ring);
 }
+
+/* ── Compact mode ── */
+.compact .py-8  { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+.compact .px-4  { padding-left: 0.375rem; padding-right: 0.375rem; }
+.compact .p-5   { padding: 0.625rem; }
+.compact .p-4   { padding: 0.5rem; }
+.compact .p-3   { padding: 0.375rem; }
+.compact .p-3\.5 { padding: 0.4375rem; }
+.compact .p-2   { padding: 0.25rem; }
+.compact .gap-4   { gap: 0.5rem; }
+.compact .gap-3   { gap: 0.375rem; }
+.compact .gap-2\.5 { gap: 0.25rem; }
+.compact .gap-2   { gap: 0.25rem; }
+.compact .gap-1\.5 { gap: 0.1875rem; }
+.compact .px-5   { padding-left: 0.625rem; padding-right: 0.625rem; }
+.compact .py-3   { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+.compact .pl-11  { padding-left: 2.125rem; }
+.compact .pr-10  { padding-right: 2rem; }
+.compact .h-8    { height: 1.5rem; }
+.compact .h-10   { height: 1.75rem; }
+.compact .w-10   { width: 1.75rem; }
+.compact .max-h-44 { max-height: 8rem; }
+.compact textarea { padding: 0.5rem; font-size: 0.75rem; }
+.compact select   { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+.compact .text-lg  { font-size: 1rem; line-height: 1.25; }
+.compact .text-sm  { font-size: 0.75rem; }
+.compact .text-xs  { font-size: 0.625rem; }
+.compact .text-\[10px\] { font-size: 0.5rem; }
+.compact .rounded-2xl { border-radius: 0.75rem; }
+.compact .rounded-xl  { border-radius: 0.625rem; }
+.compact .mb-1 { margin-bottom: 0.125rem; }
+.compact .mt-1 { margin-top: 0.125rem; }
+.compact .left-4 { left: 0.625rem; }
+.compact .right-4 { right: 0.625rem; }
+.compact .material-symbols-rounded { font-size: inherit; }
+.compact .material-symbols-rounded.text-lg { font-size: 1rem !important; }
+.compact .material-symbols-rounded.text-xl { font-size: 1.125rem !important; }

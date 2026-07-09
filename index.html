@@ -32,6 +32,7 @@
                         <p class="text-[10px] font-semibold t-text-muted uppercase tracking-widest">Sintetizador de Voz</p>
                     </div>
                 </div>
+                <div class="flex items-center gap-1.5">
                 <button @click="toggleTheme"
                     class="p-2 rounded-xl t-bg-surface t-text-label border t-border-light shadow-sm transition-colors duration-200 flex items-center justify-center"
                     style="--hover-bg: #e2e8f0"
@@ -41,6 +42,16 @@
                     :title="theme === 'light' ? 'Ativar Modo Escuro' : 'Ativar Modo Claro'">
                     <span class="material-symbols-rounded text-xl select-none">{{ theme === 'light' ? 'dark_mode' : 'light_mode' }}</span>
                 </button>
+                <button @click="toggleCompact"
+                    class="p-2 rounded-xl t-bg-surface t-text-label border t-border-light shadow-sm transition-colors duration-200 flex items-center justify-center"
+                    style="--hover-bg: #e2e8f0"
+                    :style="theme === 'dark' ? {'--hover-bg': '#334155'} : {}"
+                    @mouseenter="e => e.target.style.background = 'var(--hover-bg)'"
+                    @mouseleave="e => e.target.style.background = ''"
+                    :title="compact ? 'Modo Normal' : 'Modo Compacto'">
+                    <span class="material-symbols-rounded text-xl select-none">{{ compact ? 'unfold_more' : 'unfold_less' }}</span>
+                </button>
+                </div>
             </div>
 
             <!-- ══ Card ══ -->

@@ -9,12 +9,14 @@ const appConfig = {
             speechContent: "",
             buttonSpeechTextContent: "Paste and speech",
             statusMessage: "",
-            theme: localStorage.getItem('speech_theme') || 'light'
+            theme: localStorage.getItem('speech_theme') || 'light',
+            compact: localStorage.getItem('speech_compact') === 'true'
         }
     },
     async mounted() {
         services.useApp(this)
         this.applyTheme()
+        this.applyCompact()
         await services.configVoicesAsync()
     },
     watch: {
@@ -42,6 +44,18 @@ const appConfig = {
                 document.documentElement.classList.add('dark')
             } else {
                 document.documentElement.classList.remove('dark')
+            }
+        },
+        toggleCompact() {
+            this.compact = !this.compact
+            localStorage.setItem('speech_compact', this.compact)
+            this.applyCompact()
+        },
+        applyCompact() {
+            if (this.compact) {
+                document.documentElement.classList.add('compact')
+            } else {
+                document.documentElement.classList.remove('compact')
             }
         },
         getFlagEmoji(countryCode) {
@@ -94,7 +108,7 @@ const appConfig = {
                 ca: '\u{1F1E8}\u{1F1E6}'
             }
             const langLower = (parts[0] || '').toLowerCase()
-            return fallback[langLower] || '\u{1F310}'
+            return fallback[langLower] || ''
         }
     }
 }
