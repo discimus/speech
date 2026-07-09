@@ -83,7 +83,7 @@
                         <select class="w-full pl-11 pr-10 py-3 t-bg-input border t-border-light rounded-xl t-text-body text-sm font-semibold t-focus-ring outline-none appearance-none transition-all duration-200 cursor-pointer hover:brightness-95"
                             v-model="voice" :key="voices.length" name="select-voice" id="select-voice">
                             <option v-for="v in voices" :value="v" :key="v.name">
-                                {{ getFlagByLang(v.lang) }} &ensp; {{ v.name }}
+                                <template v-if="getFlagByLang(v.lang)">{{ getFlagByLang(v.lang) }} &ensp; </template>{{ v.name }}
                             </option>
                         </select>
                         <span class="material-symbols-rounded absolute right-4 t-icon-muted pointer-events-none text-lg">expand_more</span>
@@ -124,7 +124,7 @@
                             :class="selectedVoiceTags.includes(tag)
                                 ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white border-transparent shadow-sm'
                                 : 't-chip t-chip-hover'">
-                            <span class="text-sm">{{ getFlagByLang(tag) }}</span>
+                            <span v-if="getFlagByLang(tag)" class="text-sm">{{ getFlagByLang(tag) }}</span>
                             <span>{{ tag }}</span>
                             <span v-if="selectedVoiceTags.includes(tag)" class="material-symbols-rounded text-sm">check</span>
                         </button>
