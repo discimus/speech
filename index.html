@@ -84,17 +84,39 @@
                 </div>
 
                 <!-- 3️⃣ voice selector -->
-                <label class="mt-1 w-full text-sm font-semibold t-text-label flex items-center gap-1.5">
-                    <span class="material-symbols-rounded t-icon-accent text-lg">record_voice_over</span>
-                    <span>Selecione uma voz / idioma:</span>
-                </label>
+                <div class="flex items-center gap-2">
+                    <label class="mt-1 w-full text-sm font-semibold t-text-label flex items-center gap-1.5">
+                        <span class="material-symbols-rounded t-icon-accent text-lg">record_voice_over</span>
+                        <span>Selecione uma voz / idioma:</span>
+                    </label>
+                    <button @click="voice ? toggleFavoriteVoice(voice.name) : null"
+                        class="p-1.5 mt-1 rounded-lg transition-colors duration-150 flex items-center justify-center shrink-0"
+                        :class="voice && isFavoriteVoice(voice.name) ? 'text-amber-500 hover:text-amber-600' : 't-text-muted hover:text-amber-500'"
+                        :title="voice && isFavoriteVoice(voice.name) ? 'Remover dos favoritos' : 'Favoritar voz'">
+                        <span class="material-symbols-rounded text-base select-none">{{ voice && isFavoriteVoice(voice.name) ? 'star' : 'star_outline' }}</span>
+                    </button>
+                </div>
+
+                <!-- favorited voice quick-select buttons -->
+                <div v-if="getFavoritedVoices().length > 0" class="flex flex-row flex-wrap gap-1.5">
+                    <button v-for="v in getFavoritedVoices()" :key="'fav-' + v.name" @click="selectVoice(v)"
+                        class="h-7 px-2.5 select-none rounded-full border text-xs font-semibold inline-flex items-center gap-1 transition-all duration-200 active:scale-95"
+                        :class="voice && voice.name === v.name
+                            ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white border-transparent shadow-sm'
+                            : 't-chip t-chip-hover'">
+                        <span class="text-amber-400 text-xs">&#9733;</span>
+                        <span v-if="getFlagByLang(v.lang)" class="text-xs">{{ getFlagByLang(v.lang) }}</span>
+                        <span>{{ v.name }}</span>
+                    </button>
+                </div>
+
                 <div class="flex flex-col gap-3">
                     <div class="relative flex items-center">
                         <span class="material-symbols-rounded absolute left-4 t-icon-muted pointer-events-none text-lg">face</span>
                         <select class="w-full pl-11 pr-10 py-3 t-bg-input border t-border-light rounded-xl t-text-body text-sm font-semibold t-focus-ring outline-none appearance-none transition-all duration-200 cursor-pointer hover:brightness-95"
                             v-model="voice" :key="voices.length" name="select-voice" id="select-voice">
                             <option v-for="v in voices" :value="v" :key="v.name">
-                                <template v-if="getFlagByLang(v.lang)">{{ getFlagByLang(v.lang) }} &ensp; </template>{{ v.name }}
+                                {{ isFavoriteVoice(v.name) ? '\u2605 ' : '' }}<template v-if="getFlagByLang(v.lang)">{{ getFlagByLang(v.lang) }} &ensp; </template>{{ v.name }}
                             </option>
                         </select>
                         <span class="material-symbols-rounded absolute right-4 t-icon-muted pointer-events-none text-lg">expand_more</span>
@@ -137,6 +159,12 @@
                                 : 't-chip t-chip-hover'">
                             <span v-if="getFlagByLang(tag)" class="text-sm">{{ getFlagByLang(tag) }}</span>
                             <span>{{ tag }}</span>
+                            <span @click.stop="toggleFavoriteTag(tag)"
+                                class="cursor-pointer transition-colors duration-150"
+                                :class="isFavoriteTag(tag) ? 'text-amber-400' : 'opacity-50 hover:opacity-100'"
+                                :title="isFavoriteTag(tag) ? 'Remover dos favoritos' : 'Favoritar idioma'">
+                                <span class="material-symbols-rounded text-sm select-none">{{ isFavoriteTag(tag) ? 'star' : 'star_outline' }}</span>
+                            </span>
                             <span v-if="selectedVoiceTags.includes(tag)" class="material-symbols-rounded text-sm">check</span>
                         </button>
                     </div>

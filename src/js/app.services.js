@@ -1,4 +1,20 @@
+function sortTagsByFavorite(tags, favoriteTags) {
+    const favs = tags.filter(t => favoriteTags.includes(t)).sort()
+    const rest = tags.filter(t => !favoriteTags.includes(t)).sort()
+    return [...favs, ...rest]
+}
+
+function sortVoicesByFavorite(voices, favoriteVoices) {
+    const favs = voices.filter(v => favoriteVoices.includes(v.name))
+    const rest = voices.filter(v => !favoriteVoices.includes(v.name))
+    favs.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+    rest.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+    return [...favs, ...rest]
+}
+
 const services = {
+    sortTagsByFavorite,
+    sortVoicesByFavorite,
     app: null,
     useApp(app) {
         this.app = app
@@ -37,7 +53,7 @@ const services = {
                 .filter((t, i, arr) => arr.indexOf(t) === i)
                 .sort()
 
-            self.voiceTags = langs
+            self.voiceTags = sortTagsByFavorite(langs, self.favoriteTags)
 
             if (self.selectedVoiceTags && self.selectedVoiceTags.length > 0) {
                 const filtered = allVoices
@@ -78,7 +94,7 @@ const services = {
                 .map(t => t.lang)
                 .filter((t, i, arr) => arr.indexOf(t) === i)
                 .sort()
-            self.voiceTags = langs
+            self.voiceTags = sortTagsByFavorite(langs, self.favoriteTags)
 
             if (self.selectedVoiceTags && self.selectedVoiceTags.length > 0) {
                 const filtered = allVoices

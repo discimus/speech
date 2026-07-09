@@ -10,7 +10,9 @@ const appConfig = {
             buttonSpeechTextContent: "Paste and speech",
             statusMessage: "",
             theme: localStorage.getItem('speech_theme') || 'light',
-            compact: localStorage.getItem('speech_compact') === 'true'
+            compact: localStorage.getItem('speech_compact') === 'true',
+            favoriteTags: JSON.parse(localStorage.getItem('speech_fav_tags')) || [],
+            favoriteVoices: JSON.parse(localStorage.getItem('speech_fav_voices')) || []
         }
     },
     async mounted() {
@@ -33,6 +35,37 @@ const appConfig = {
         },
         async handleTagVoiceClick(tag) {
             await services.updateLanguageListBySelectedTag(tag)
+        },
+        toggleFavoriteTag(tag) {
+            const i = this.favoriteTags.indexOf(tag)
+            if (i >= 0) {
+                this.favoriteTags.splice(i, 1)
+            } else {
+                this.favoriteTags.push(tag)
+            }
+            localStorage.setItem('speech_fav_tags', JSON.stringify(this.favoriteTags))
+            this.voiceTags = services.sortTagsByFavorite(this.voiceTags, this.favoriteTags)
+        },
+        toggleFavoriteVoice(voiceName) {
+            const i = this.favoriteVoices.indexOf(voiceName)
+            if (i >= 0) {
+                this.favoriteVoices.splice(i, 1)
+            } else {
+                this.favoriteVoices.push(voiceName)
+            }
+            localStorage.setItem('speech_fav_voices', JSON.stringify(this.favoriteVoices))
+        },
+        isFavoriteVoice(voiceName) {
+            return this.favoriteVoices.includes(voiceName)
+        },
+        isFavoriteTag(tag) {
+            return this.favoriteTags.includes(tag)
+        },
+        getFavoritedVoices() {
+            return this.voices.filter(v => this.favoriteVoices.includes(v.name))
+        },
+        selectVoice(voice) {
+            this.voice = voice
         },
         toggleTheme() {
             this.theme = this.theme === 'light' ? 'dark' : 'light'
