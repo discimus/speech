@@ -168,24 +168,25 @@
                     <span class="material-symbols-rounded t-icon-accent text-lg">translate</span>
                     <span>Idiomas disponíveis (padrão: en-US e pt-BR) — escolha um ou vários:</span>
                 </label>
-                <div class="p-3 rounded-xl flex flex-col gap-3 t-bg-raised border t-border-light max-h-56 overflow-y-auto">
-                    <div v-for="group in getGroupedVoiceTags()" :key="group.name" class="flex flex-col gap-1">
-                        <span class="text-[10px] font-extrabold uppercase tracking-widest t-text-muted pl-1">{{ group.name }}</span>
-                        <div class="flex flex-row flex-wrap gap-1.5">
+                <div class="p-2 rounded-xl t-bg-raised border t-border-light max-h-52 overflow-y-auto" style="display: table; border-collapse: separate; border-spacing: 0 4px;">
+                    <div v-for="group in getGroupedVoiceTags()" :key="group.name"
+                        style="display: table-row;">
+                        <span class="text-[9px] font-extrabold uppercase tracking-wider t-text-muted text-right align-top pt-1 px-1.5" style="display: table-cell; white-space: nowrap;">{{ group.name }}</span>
+                        <div class="flex flex-row flex-wrap gap-1" style="display: table-cell; padding: 2px 4px 2px 6px;">
                         <button v-for="tag in group.tags" :key="tag" @click="handleTagVoiceClick(tag)"
-                            class="h-8 px-3 select-none rounded-full border text-xs font-bold inline-flex items-center gap-1.5 transition-all duration-200 active:scale-95"
+                            class="h-7 px-2.5 select-none rounded-full border text-[11px] font-bold inline-flex items-center gap-1 transition-all duration-200 active:scale-95 shrink-0"
                             :class="selectedVoiceTags.includes(tag)
                                 ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white border-transparent shadow-sm'
                                 : 't-chip t-chip-hover'">
-                            <span v-if="getFlagByLang(tag)" class="text-sm">{{ getFlagByLang(tag) }}</span>
+                            <span v-if="getFlagByLang(tag)" class="text-xs">{{ getFlagByLang(tag) }}</span>
                             <span>{{ tag }}</span>
                             <span @click.stop="toggleFavoriteTag(tag)"
                                 class="cursor-pointer transition-colors duration-150"
-                                :class="isFavoriteTag(tag) ? 'text-amber-400' : 'opacity-50 hover:opacity-100'"
+                                :class="isFavoriteTag(tag) ? 'text-amber-400' : 'opacity-40 hover:opacity-100'"
                                 :title="isFavoriteTag(tag) ? 'Remover dos favoritos' : 'Favoritar idioma'">
-                                <span class="material-symbols-rounded text-sm select-none">{{ isFavoriteTag(tag) ? 'star' : 'star_outline' }}</span>
+                                <span class="material-symbols-rounded text-xs select-none">{{ isFavoriteTag(tag) ? 'star' : 'star_outline' }}</span>
                             </span>
-                            <span v-if="selectedVoiceTags.includes(tag)" class="material-symbols-rounded text-sm">check</span>
+                            <span v-if="selectedVoiceTags.includes(tag)" class="material-symbols-rounded text-xs">check</span>
                         </button>
                         </div>
                     </div>
