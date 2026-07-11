@@ -12,9 +12,16 @@ function sortVoicesByFavorite(voices, favoriteVoices) {
     return [...favs, ...rest]
 }
 
+function buildVoiceList(allVoices, selectedTags, favoriteVoices) {
+    const selected = allVoices.filter(v => selectedTags.includes(v.lang))
+    const favs = allVoices.filter(v => favoriteVoices.includes(v.name) && !selectedTags.includes(v.lang))
+    return sortVoicesByFavorite([...selected, ...favs], favoriteVoices)
+}
+
 const services = {
     sortTagsByFavorite,
     sortVoicesByFavorite,
+    buildVoiceList,
     app: null,
     useApp(app) {
         this.app = app
@@ -33,14 +40,12 @@ const services = {
 
         const allVoices = window.speechSynthesis.getVoices()
 
-        const values = self.selectedVoiceTags.length > 0
-            ? allVoices
-                .filter(t => self.selectedVoiceTags.includes(t.lang))
-                .sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
-            : []
+        const values = buildVoiceList(allVoices, self.selectedVoiceTags, self.favoriteVoices)
 
         self.voices = [...values]
-        self.voice = values[0] || null
+        if (!self.voice || !values.some(v => v.name === self.voice.name)) {
+            self.voice = values[0] || null
+        }
     },
     async configVoicesAsync() {
         const self = this.app
@@ -74,9 +79,7 @@ const services = {
             autoPreselectFavorites(allVoices)
 
             if (self.selectedVoiceTags && self.selectedVoiceTags.length > 0) {
-                const filtered = allVoices
-                    .filter(t => self.selectedVoiceTags.includes(t.lang))
-                    .sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+                const filtered = buildVoiceList(allVoices, self.selectedVoiceTags, self.favoriteVoices)
 
                 if (filtered.length > 0) {
                     self.voices = [...filtered]
@@ -117,9 +120,7 @@ const services = {
             autoPreselectFavorites(allVoices)
 
             if (self.selectedVoiceTags && self.selectedVoiceTags.length > 0) {
-                const filtered = allVoices
-                    .filter(t => self.selectedVoiceTags.includes(t.lang))
-                    .sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+                const filtered = buildVoiceList(allVoices, self.selectedVoiceTags, self.favoriteVoices)
 
                 if (filtered.length > 0) {
                     self.voices = [...filtered]
