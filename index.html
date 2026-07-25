@@ -194,6 +194,58 @@
 
             </div><!-- /card -->
         </div>
+
+        <!-- ── Floating help button ── -->
+        <button @click="toggleShortcutsModal"
+            class="fab-help fixed bottom-6 right-6 w-11 h-11 rounded-full flex items-center justify-center text-white font-extrabold text-lg shadow-lg cursor-pointer z-40 select-none transition-all duration-200 active:scale-90"
+            :title="showShortcuts ? 'Fechar atalhos' : 'Atalhos do teclado (F2)'"
+            aria-label="Atalhos do teclado">
+            <span v-if="!showShortcuts" class="select-none leading-none">?</span>
+            <span v-else class="material-symbols-rounded text-xl select-none leading-none">close</span>
+        </button>
+
+        <!-- ── Shortcuts modal ── -->
+        <Teleport to="body">
+            <Transition name="modal">
+                <div v-if="showShortcuts" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
+                    @click.self="showShortcuts = false">
+                    <div class="modal-card t-bg-surface rounded-2xl border t-border-light t-shadow-card w-full max-w-sm p-6 flex flex-col gap-5"
+                        @click.stop>
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span class="material-symbols-rounded t-icon-accent text-2xl">keyboard</span>
+                                <h2 class="text-lg font-extrabold t-text-heading">Atalhos do Teclado</h2>
+                            </div>
+                            <button @click="showShortcuts = false"
+                                class="p-1.5 rounded-lg t-text-muted hover:t-bg-raised transition-colors duration-150 flex items-center justify-center">
+                                <span class="material-symbols-rounded text-xl select-none">close</span>
+                            </button>
+                        </div>
+                        <div class="flex flex-col gap-2">
+                            <div class="flex items-center justify-between px-3 py-2.5 rounded-xl t-bg-raised">
+                                <span class="text-sm font-semibold t-text-body flex items-center gap-2">
+                                    <kbd class="shortcut-kbd">F2</kbd>
+                                </span>
+                                <span class="text-sm t-text-label text-right">Ativar/desativar auto-falar ao focar</span>
+                            </div>
+                            <div class="flex items-center justify-between px-3 py-2.5 rounded-xl t-bg-raised">
+                                <span class="text-sm font-semibold t-text-body flex items-center gap-2">
+                                    <kbd class="shortcut-kbd">Esc</kbd>
+                                </span>
+                                <span class="text-sm t-text-label text-right">Fechar esta janela</span>
+                            </div>
+                        </div>
+                        <button @click="showShortcuts = false"
+                            class="self-end px-5 py-2 text-sm font-bold rounded-xl transition-colors duration-200"
+                            style="background: var(--primary); color: #fff;"
+                            @mouseenter="e => e.target.style.background = 'var(--primary-hover)'"
+                            @mouseleave="e => e.target.style.background = 'var(--primary)'">
+                            Fechar
+                        </button>
+                    </div>
+                </div>
+            </Transition>
+        </Teleport>
     </div>
 
     <script src="src/js/app.services.js?v=20260531"></script>

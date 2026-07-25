@@ -13,7 +13,8 @@ const appConfig = {
             compact: localStorage.getItem('speech_compact') === 'true',
             favoriteTags: JSON.parse(localStorage.getItem('speech_fav_tags')) || [],
             favoriteVoices: JSON.parse(localStorage.getItem('speech_fav_voices')) || [],
-            focusSpeak: localStorage.getItem('speech_focus_speak') === 'true'
+            focusSpeak: localStorage.getItem('speech_focus_speak') === 'true',
+        showShortcuts: false
         }
     },
     async mounted() {
@@ -22,10 +23,12 @@ const appConfig = {
         this.applyCompact()
         this.applyFocusSpeak()
         window.addEventListener('focus', this._onWindowFocus)
+        window.addEventListener('keydown', this._onKeyDown)
         await services.configVoicesAsync()
     },
     beforeUnmount() {
         window.removeEventListener('focus', this._onWindowFocus)
+        window.removeEventListener('keydown', this._onKeyDown)
     },
     watch: {
         speed(val) {
@@ -130,6 +133,18 @@ const appConfig = {
         },
         applyFocusSpeak() {
             // just stores the flag; the listener checks it at runtime
+        },
+        _onKeyDown(e) {
+            if (e.key === 'F2' && !['INPUT', 'TEXTAREA'].includes(e.target.tagName)) {
+                e.preventDefault()
+                this.toggleFocusSpeak()
+            }
+            if (e.key === 'Escape' && this.showShortcuts) {
+                this.showShortcuts = false
+            }
+        },
+        toggleShortcutsModal() {
+            this.showShortcuts = !this.showShortcuts
         },
         _onWindowFocus() {
             if (!this.focusSpeak) return
