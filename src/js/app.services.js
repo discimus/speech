@@ -114,6 +114,7 @@ const services = {
                 if (filtered.length > 0) {
                     self.voices = [...filtered]
                     self.voice = pickPreferredVoice(self, filtered, savedVoice)
+                    self.voiceSelectionReady = true
                     return
                 }
             }
@@ -129,6 +130,7 @@ const services = {
                 self.voice = savedVoice && defaults.some(v => v.name === savedVoice.name)
                     ? defaults.find(v => v.name === savedVoice.name)
                     : defaults[0]
+                self.voiceSelectionReady = true
             }
         }
 
@@ -157,6 +159,7 @@ const services = {
                 if (filtered.length > 0) {
                     self.voices = [...filtered]
                     self.voice = pickPreferredVoice(self, filtered, savedVoice)
+                    self.voiceSelectionReady = true
                     return
                 }
             }
@@ -174,10 +177,10 @@ const services = {
             if (self.voice == null) {
                 throw "Fail"
             }
+
+            self.voiceSelectionReady = true
         } catch {
             window.speechSynthesis.addEventListener("voiceschanged", () => onVoicesReady(), { once: true })
-        } finally {
-            self.voiceSelectionReady = true
         }
     },
     async speechAsync() {
