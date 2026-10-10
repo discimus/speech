@@ -5,6 +5,7 @@ const appConfig = {
             voiceTags: [],
             voices: [],
             voice: null,
+            voiceSelectionReady: false,
             speed: parseFloat(localStorage.getItem('speech_speed')) || 1,
             speechContent: "",
             buttonSpeechTextContent: "Paste and speech",
@@ -33,6 +34,10 @@ const appConfig = {
     watch: {
         speed(val) {
             localStorage.setItem('speech_speed', val)
+        },
+        voice(val) {
+            if (!this.voiceSelectionReady) return
+            localStorage.setItem('speech_voice', val ? val.name : '')
         }
     },
     methods: {

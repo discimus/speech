@@ -18,6 +18,34 @@ function buildVoiceList(allVoices, selectedTags, favoriteVoices) {
     return sortVoicesByFavorite([...selected, ...favs], favoriteVoices)
 }
 
+function restoreSavedVoice(self, allVoices) {
+    const savedName = localStorage.getItem('speech_voice')
+    if (!savedName) return null
+
+    const saved = allVoices.find(v => v.name === savedName)
+    if (!saved) return null
+
+    if (self.selectedVoiceTags && !self.selectedVoiceTags.includes(saved.lang)) {
+        self.selectedVoiceTags.push(saved.lang)
+        localStorage.setItem('speech_sel_tags', JSON.stringify(self.selectedVoiceTags))
+    }
+
+    return saved
+}
+
+function pickPreferredVoice(self, voices, savedVoice) {
+    if (savedVoice) {
+        const match = voices.find(v => v.name === savedVoice.name)
+        if (match) return match
+    }
+
+    if (self.voice && voices.some(v => v.name === self.voice.name)) {
+        return voices.find(v => v.name === self.voice.name)
+    }
+
+    return voices[0] || null
+}
+
 const services = {
     sortTagsByFavorite,
     sortVoicesByFavorite,
@@ -78,14 +106,14 @@ const services = {
 
             autoPreselectFavorites(allVoices)
 
+            const savedVoice = restoreSavedVoice(self, allVoices)
+
             if (self.selectedVoiceTags && self.selectedVoiceTags.length > 0) {
                 const filtered = buildVoiceList(allVoices, self.selectedVoiceTags, self.favoriteVoices)
 
                 if (filtered.length > 0) {
                     self.voices = [...filtered]
-                    if (!self.voice || !filtered.some(v => v.name === self.voice.name)) {
-                        self.voice = filtered[0]
-                    }
+                    self.voice = pickPreferredVoice(self, filtered, savedVoice)
                     return
                 }
             }
@@ -98,7 +126,9 @@ const services = {
             const defaults = allVoices.filter(t => isValidVoice(t, target))
             if (defaults.length > 0) {
                 self.voices = [...defaults]
-                self.voice = defaults[0]
+                self.voice = savedVoice && defaults.some(v => v.name === savedVoice.name)
+                    ? defaults.find(v => v.name === savedVoice.name)
+                    : defaults[0]
             }
         }
 
@@ -119,12 +149,14 @@ const services = {
 
             autoPreselectFavorites(allVoices)
 
+            const savedVoice = restoreSavedVoice(self, allVoices)
+
             if (self.selectedVoiceTags && self.selectedVoiceTags.length > 0) {
                 const filtered = buildVoiceList(allVoices, self.selectedVoiceTags, self.favoriteVoices)
 
                 if (filtered.length > 0) {
                     self.voices = [...filtered]
-                    self.voice = filtered[0]
+                    self.voice = pickPreferredVoice(self, filtered, savedVoice)
                     return
                 }
             }
@@ -135,13 +167,17 @@ const services = {
 
             const target = ["STEFFAN", "THALITA"]
             self.voices = allVoices.filter(t => isValidVoice(t, target))
-            self.voice = self.voices.filter(t => isValidVoice(t, target))[0]
+            self.voice = savedVoice && self.voices.some(v => v.name === savedVoice.name)
+                ? self.voices.find(v => v.name === savedVoice.name)
+                : self.voices[0]
 
             if (self.voice == null) {
                 throw "Fail"
             }
         } catch {
             window.speechSynthesis.addEventListener("voiceschanged", () => onVoicesReady(), { once: true })
+        } finally {
+            self.voiceSelectionReady = true
         }
     },
     async speechAsync() {
