@@ -153,7 +153,7 @@ const appConfig = {
         },
         _onWindowFocus() {
             if (!this.focusSpeak) return
-            if (this.statusMessage === 'On') return
+            if (services.isSpeechActive() || this.statusMessage === 'On') return
             services.speakFromClipboard()
         },
         getFlagEmoji(countryCode) {

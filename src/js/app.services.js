@@ -46,6 +46,220 @@ function pickPreferredVoice(self, voices, savedVoice) {
     return voices[0] || null
 }
 
+const SPEECH_CANCEL_SETTLE_MS = 100
+const SPEECH_MIN_START_TIMEOUT_MS = 1200
+const SPEECH_MAX_START_TIMEOUT_MS = 5000
+const SPEECH_MAX_RETRIES = 1
+
+function normalizeSpeechContent(text) {
+    return (text || "")
+        .replaceAll("\-\n", "")
+        .replaceAll(/\-\s+\n/g, "")
+        .replaceAll("\-\t", "")
+        .replaceAll("\r", " ")
+        .replaceAll("\n", " ")
+}
+
+function settleAfterCancel(ms = SPEECH_CANCEL_SETTLE_MS) {
+    return new Promise(resolve => {
+        let settled = false
+        const finish = () => {
+            if (settled) return
+            settled = true
+            resolve()
+        }
+        if (typeof requestAnimationFrame === "function") {
+            requestAnimationFrame(finish)
+        }
+        setTimeout(finish, ms)
+    })
+}
+
+const speechEngine = {
+    app: null,
+    generation: 0,
+    active: false,
+    warmedUp: false,
+    warmingUp: false,
+    warmUpPromise: null,
+    startTimer: null,
+    startBaseline: 0,
+    devicesWatched: false,
+
+    useApp(app) {
+        this.app = app
+        return this
+    },
+
+    isActive() {
+        return this.active || window.speechSynthesis.speaking
+    },
+
+    buildUtterance(content) {
+        const app = this.app
+        const utterance = new SpeechSynthesisUtterance(content)
+        if (app && app.voice) {
+            utterance.voice = app.voice
+            utterance.lang = app.voice.lang
+        }
+        utterance.rate = app ? app.speed : 1
+        return utterance
+    },
+
+    startTimeout() {
+        const base = this.startBaseline > 0 ? this.startBaseline : 0
+        const raw = base > 0 ? base * 2 + 300 : SPEECH_MIN_START_TIMEOUT_MS
+        return Math.min(Math.max(raw, SPEECH_MIN_START_TIMEOUT_MS), SPEECH_MAX_START_TIMEOUT_MS)
+    },
+
+    clearStartTimer() {
+        if (this.startTimer !== null) {
+            clearTimeout(this.startTimer)
+            this.startTimer = null
+        }
+    },
+
+    warmUp() {
+        if (this.warmedUp) return Promise.resolve(true)
+        if (this.warmUpPromise) return this.warmUpPromise
+
+        this.warmingUp = true
+        this.warmUpPromise = new Promise(resolve => {
+            let settled = false
+            const done = ok => {
+                if (settled) return
+                settled = true
+                this.warmingUp = false
+                this.warmUpPromise = null
+                if (ok) this.warmedUp = true
+                resolve(ok)
+            }
+
+            try {
+                const utterance = this.buildUtterance(".")
+                utterance.volume = 0
+                const startedAt = performance.now()
+                let started = false
+
+                utterance.onstart = () => {
+                    started = true
+                    this.startBaseline = performance.now() - startedAt
+                }
+                utterance.onend = () => done(started)
+                utterance.onerror = () => done(false)
+
+                window.speechSynthesis.speak(utterance)
+
+                setTimeout(() => {
+                    if (!started) {
+                        window.speechSynthesis.cancel()
+                        done(false)
+                    } else {
+                        done(true)
+                    }
+                }, this.startTimeout())
+            } catch (e) {
+                console.log(e)
+                done(false)
+            }
+        })
+
+        return this.warmUpPromise
+    },
+
+    async speakText(content) {
+        if (!content || content.trim().length === 0) return
+
+        const generation = ++this.generation
+        this.active = true
+
+        window.speechSynthesis.cancel()
+        this.clearStartTimer()
+
+        await settleAfterCancel()
+        if (generation !== this.generation) return
+
+        await this.warmUp()
+        if (generation !== this.generation) return
+
+        this.runUtterance(content, generation, 0)
+    },
+
+    runUtterance(content, generation, attempt) {
+        const app = this.app
+        const utterance = this.buildUtterance(content)
+        const startedAt = performance.now()
+        let started = false
+
+        utterance.onstart = () => {
+            if (generation !== this.generation) return
+            started = true
+            this.clearStartTimer()
+            this.startBaseline = performance.now() - startedAt
+            this.active = true
+            if (app) app.statusMessage = "On"
+        }
+
+        const finish = () => {
+            if (generation !== this.generation) return
+            this.clearStartTimer()
+            this.active = false
+            if (app) app.statusMessage = ""
+        }
+
+        utterance.onend = finish
+        utterance.onerror = finish
+
+        window.speechSynthesis.speak(utterance)
+
+        this.startTimer = setTimeout(() => {
+            this.startTimer = null
+            if (generation !== this.generation) return
+            if (started) return
+
+            if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+                this.active = true
+                if (app) app.statusMessage = "On"
+                return
+            }
+
+            if (attempt >= SPEECH_MAX_RETRIES) {
+                finish()
+                return
+            }
+
+            window.speechSynthesis.cancel()
+            settleAfterCancel().then(() => {
+                if (generation !== this.generation) return
+                this.runUtterance(content, generation, attempt + 1)
+            })
+        }, this.startTimeout())
+    },
+
+    abort() {
+        this.generation++
+        this.clearStartTimer()
+        this.active = false
+        window.speechSynthesis.cancel()
+        if (this.app) this.app.statusMessage = ""
+    },
+
+    handleDeviceChange() {
+        this.warmedUp = false
+        this.warmingUp = false
+        this.warmUpPromise = null
+        this.startBaseline = 0
+    },
+
+    watchDevices() {
+        if (this.devicesWatched) return
+        if (navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === "function") {
+            navigator.mediaDevices.addEventListener("devicechange", () => this.handleDeviceChange())
+            this.devicesWatched = true
+        }
+    }
+}
+
 const services = {
     sortTagsByFavorite,
     sortVoicesByFavorite,
@@ -53,6 +267,8 @@ const services = {
     app: null,
     useApp(app) {
         this.app = app
+        speechEngine.useApp(app)
+        speechEngine.watchDevices()
         return this
     },
     async updateLanguageListBySelectedTag(tag) {
@@ -195,66 +411,11 @@ const services = {
             console.log(e)
         }
 
-        const content = self.speechContent
-            .replaceAll("\-\n", "")
-            .replaceAll(/\-\s+\n/g, "")
-            .replaceAll("\-\t", "")
-            .replaceAll("\r", " ")
-            .replaceAll("\n", " ")
-
-        if (!content || content.trim().length === 0) return
-
-        window.speechSynthesis.cancel()
-
-        const utterance = new SpeechSynthesisUtterance(content)
-
-        if (self.voice) {
-            utterance.voice = self.voice
-            utterance.lang = self.voice.lang
-        }
-        utterance.rate = self.speed
-
-        self.statusMessage = "On"
-
-        utterance.onend = () => self.statusMessage = ""
-        utterance.onerror = () => self.statusMessage = ""
-
-        window.speechSynthesis.speak(utterance)
-    },
-    abort() {
-        window.speechSynthesis.cancel()
-        if (this.app) {
-            this.app.statusMessage = ""
-        }
+        await speechEngine.speakText(normalizeSpeechContent(self.speechContent))
     },
     speakCurrentContent() {
         const self = this.app
-
-        const content = self.speechContent
-            .replaceAll("\-\n", "")
-            .replaceAll(/\-\s+\n/g, "")
-            .replaceAll("\-\t", "")
-            .replaceAll("\r", " ")
-            .replaceAll("\n", " ")
-
-        if (!content || content.trim().length === 0) return
-
-        window.speechSynthesis.cancel()
-
-        const utterance = new SpeechSynthesisUtterance(content)
-
-        if (self.voice) {
-            utterance.voice = self.voice
-            utterance.lang = self.voice.lang
-        }
-        utterance.rate = self.speed
-
-        self.statusMessage = "On"
-
-        utterance.onend = () => self.statusMessage = ""
-        utterance.onerror = () => self.statusMessage = ""
-
-        window.speechSynthesis.speak(utterance)
+        return speechEngine.speakText(normalizeSpeechContent(self.speechContent))
     },
     async speakFromClipboard() {
         const self = this.app
@@ -269,30 +430,12 @@ const services = {
             return
         }
 
-        const content = self.speechContent
-            .replaceAll("\-\n", "")
-            .replaceAll(/\-\s+\n/g, "")
-            .replaceAll("\-\t", "")
-            .replaceAll("\r", " ")
-            .replaceAll("\n", " ")
-
-        if (!content || content.trim().length === 0) return
-
-        window.speechSynthesis.cancel()
-
-        const utterance = new SpeechSynthesisUtterance(content)
-
-        if (self.voice) {
-            utterance.voice = self.voice
-            utterance.lang = self.voice.lang
-        }
-        utterance.rate = self.speed
-
-        self.statusMessage = "On"
-
-        utterance.onend = () => self.statusMessage = ""
-        utterance.onerror = () => self.statusMessage = ""
-
-        window.speechSynthesis.speak(utterance)
+        await speechEngine.speakText(normalizeSpeechContent(self.speechContent))
+    },
+    isSpeechActive() {
+        return speechEngine.isActive()
+    },
+    abort() {
+        speechEngine.abort()
     }
 }
