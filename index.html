@@ -235,6 +235,10 @@
                                 <span class="text-sm t-text-label text-right">Fechar esta janela</span>
                             </div>
                         </div>
+                        <p class="text-xs t-text-muted flex items-center gap-1.5 px-1">
+                            <span class="material-symbols-rounded text-sm select-none">info</span>
+                            <span>O auto-falar desativa automaticamente após 15 min sem interação.</span>
+                        </p>
                         <button @click="showShortcuts = false"
                             class="self-end px-5 py-2 text-sm font-bold rounded-xl transition-colors duration-200"
                             style="background: var(--primary); color: #fff;"
@@ -246,10 +250,21 @@
                 </div>
             </Transition>
         </Teleport>
+
+        <!-- ── Auto-falar idle notice ── -->
+        <Transition name="modal">
+            <div v-if="focusSpeakIdleNotice"
+                class="fixed bottom-6 left-6 z-50 max-w-xs flex items-center gap-2.5 px-4 py-3 rounded-xl border t-border-light t-bg-surface t-shadow-card text-sm font-semibold t-text-label"
+                role="status"
+                aria-live="polite">
+                <span class="material-symbols-rounded text-xl t-icon-muted select-none">hearing_disabled</span>
+                <span>Auto-falar desativado após 15 min sem interação</span>
+            </div>
+        </Transition>
     </div>
 
     <script src="src/js/app.services.js?v=20261009"></script>
-    <script src="src/js/app.config.js?v=20261009"></script>
+    <script src="src/js/app.config.js?v=20261129"></script>
     <script src="src/js/app.bootstrap.js?v=20261009"></script>
 </body>
 

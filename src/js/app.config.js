@@ -1,3 +1,6 @@
+const FOCUS_SPEAK_IDLE_MS = 15 * 60 * 1000
+const FOCUS_SPEAK_ACTIVITY_KEY = 'speech_focus_speak_last_activity'
+
 const appConfig = {
     data() {
         return {
@@ -15,6 +18,7 @@ const appConfig = {
             favoriteTags: JSON.parse(localStorage.getItem('speech_fav_tags')) || [],
             favoriteVoices: JSON.parse(localStorage.getItem('speech_fav_voices')) || [],
             focusSpeak: localStorage.getItem('speech_focus_speak') === 'true',
+            focusSpeakIdleNotice: false,
         showShortcuts: false
         }
     },
@@ -25,11 +29,19 @@ const appConfig = {
         this.applyFocusSpeak()
         window.addEventListener('focus', this._onWindowFocus)
         window.addEventListener('keydown', this._onKeyDown)
+        this._initFocusSpeakIdle()
         await services.configVoicesAsync()
     },
     beforeUnmount() {
         window.removeEventListener('focus', this._onWindowFocus)
         window.removeEventListener('keydown', this._onKeyDown)
+        if (this._activityHandler) {
+            for (const evt of this._activityEvents || []) {
+                window.removeEventListener(evt, this._activityHandler)
+            }
+        }
+        clearTimeout(this._focusSpeakIdleTimer)
+        clearTimeout(this._noticeTimer)
     },
     watch: {
         speed(val) {
@@ -135,9 +147,65 @@ const appConfig = {
             this.focusSpeak = !this.focusSpeak
             localStorage.setItem('speech_focus_speak', this.focusSpeak)
             this.applyFocusSpeak()
+            if (this.focusSpeak) {
+                this._markUserActivity(true)
+            } else {
+                clearTimeout(this._focusSpeakIdleTimer)
+                this._focusSpeakIdleTimer = null
+                clearTimeout(this._noticeTimer)
+                this.focusSpeakIdleNotice = false
+            }
         },
         applyFocusSpeak() {
             // just stores the flag; the listener checks it at runtime
+        },
+        _initFocusSpeakIdle() {
+            this._focusSpeakIdleTimer = null
+            this._noticeTimer = null
+            this._lastActivityWrite = 0
+            this._activityEvents = ['pointerdown', 'keydown', 'input', 'touchstart', 'wheel']
+            this._activityHandler = () => this._markUserActivity()
+            for (const evt of this._activityEvents) {
+                window.addEventListener(evt, this._activityHandler, { passive: true })
+            }
+
+            const now = Date.now()
+            const last = Number(localStorage.getItem(FOCUS_SPEAK_ACTIVITY_KEY)) || 0
+            const stale = last > 0 && now - last >= FOCUS_SPEAK_IDLE_MS
+
+            if (this.focusSpeak && stale) {
+                this._disableFocusSpeakByIdle()
+            } else if (this.focusSpeak) {
+                this._scheduleFocusSpeakIdleDisable(last || now)
+            }
+            this._markUserActivity(true)
+        },
+        _markUserActivity(force = false) {
+            const now = Date.now()
+            if (force || now - this._lastActivityWrite > 2000) {
+                localStorage.setItem(FOCUS_SPEAK_ACTIVITY_KEY, String(now))
+                this._lastActivityWrite = now
+            }
+            if (this.focusSpeak) this._scheduleFocusSpeakIdleDisable()
+        },
+        _scheduleFocusSpeakIdleDisable(lastActivity) {
+            clearTimeout(this._focusSpeakIdleTimer)
+            const last = typeof lastActivity === 'number' && lastActivity > 0
+                ? lastActivity
+                : Number(localStorage.getItem(FOCUS_SPEAK_ACTIVITY_KEY)) || Date.now()
+            const remaining = Math.max(0, FOCUS_SPEAK_IDLE_MS - (Date.now() - last))
+            this._focusSpeakIdleTimer = setTimeout(() => this._disableFocusSpeakByIdle(), remaining)
+        },
+        _disableFocusSpeakByIdle() {
+            clearTimeout(this._focusSpeakIdleTimer)
+            this._focusSpeakIdleTimer = null
+            if (!this.focusSpeak) return
+            this.focusSpeak = false
+            localStorage.setItem('speech_focus_speak', 'false')
+            this.applyFocusSpeak()
+            this.focusSpeakIdleNotice = true
+            clearTimeout(this._noticeTimer)
+            this._noticeTimer = setTimeout(() => { this.focusSpeakIdleNotice = false }, 5000)
         },
         _onKeyDown(e) {
             if (e.key === 'F2' && !['INPUT', 'TEXTAREA'].includes(e.target.tagName)) {
