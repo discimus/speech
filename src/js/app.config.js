@@ -1,4 +1,5 @@
-const FOCUS_SPEAK_IDLE_MS = 15 * 60 * 1000
+const FOCUS_SPEAK_IDLE_MS = 5 * 60 * 1000
+const FOCUS_SPEAK_IDLE_CHECK_MS = 15 * 1000
 const FOCUS_SPEAK_ACTIVITY_KEY = 'speech_focus_speak_last_activity'
 
 const appConfig = {
@@ -40,7 +41,9 @@ const appConfig = {
                 window.removeEventListener(evt, this._activityHandler)
             }
         }
-        clearTimeout(this._focusSpeakIdleTimer)
+        document.removeEventListener('visibilitychange', this._visibilityHandler)
+        window.removeEventListener('pageshow', this._visibilityHandler)
+        clearInterval(this._focusSpeakIdleInterval)
         clearTimeout(this._noticeTimer)
     },
     watch: {
@@ -150,8 +153,6 @@ const appConfig = {
             if (this.focusSpeak) {
                 this._markUserActivity(true)
             } else {
-                clearTimeout(this._focusSpeakIdleTimer)
-                this._focusSpeakIdleTimer = null
                 clearTimeout(this._noticeTimer)
                 this.focusSpeakIdleNotice = false
             }
@@ -160,7 +161,6 @@ const appConfig = {
             // just stores the flag; the listener checks it at runtime
         },
         _initFocusSpeakIdle() {
-            this._focusSpeakIdleTimer = null
             this._noticeTimer = null
             this._lastActivityWrite = 0
             this._activityEvents = ['pointerdown', 'keydown', 'input', 'touchstart', 'wheel']
@@ -169,15 +169,25 @@ const appConfig = {
                 window.addEventListener(evt, this._activityHandler, { passive: true })
             }
 
-            const now = Date.now()
-            const last = Number(localStorage.getItem(FOCUS_SPEAK_ACTIVITY_KEY)) || 0
-            const stale = last > 0 && now - last >= FOCUS_SPEAK_IDLE_MS
-
-            if (this.focusSpeak && stale) {
-                this._disableFocusSpeakByIdle()
-            } else if (this.focusSpeak) {
-                this._scheduleFocusSpeakIdleDisable(last || now)
+            this._visibilityHandler = () => {
+                if (document.visibilityState === 'visible') this._checkFocusSpeakIdle()
             }
+            document.addEventListener('visibilitychange', this._visibilityHandler)
+            window.addEventListener('pageshow', this._visibilityHandler)
+
+            // A single long timeout gets throttled/delayed on background tabs and
+            // across sleep, so re-check the persisted timestamp regularly instead.
+            clearInterval(this._focusSpeakIdleInterval)
+            this._focusSpeakIdleInterval = setInterval(
+                () => this._checkFocusSpeakIdle(),
+                FOCUS_SPEAK_IDLE_CHECK_MS
+            )
+
+            // Check the previous session's timestamp before marking this load as activity.
+            this._checkFocusSpeakIdle()
+            this._markUserActivity(true)
+        },
+        notifySpeechActivity() {
             this._markUserActivity(true)
         },
         _markUserActivity(force = false) {
@@ -186,19 +196,23 @@ const appConfig = {
                 localStorage.setItem(FOCUS_SPEAK_ACTIVITY_KEY, String(now))
                 this._lastActivityWrite = now
             }
-            if (this.focusSpeak) this._scheduleFocusSpeakIdleDisable()
         },
-        _scheduleFocusSpeakIdleDisable(lastActivity) {
-            clearTimeout(this._focusSpeakIdleTimer)
-            const last = typeof lastActivity === 'number' && lastActivity > 0
-                ? lastActivity
-                : Number(localStorage.getItem(FOCUS_SPEAK_ACTIVITY_KEY)) || Date.now()
-            const remaining = Math.max(0, FOCUS_SPEAK_IDLE_MS - (Date.now() - last))
-            this._focusSpeakIdleTimer = setTimeout(() => this._disableFocusSpeakByIdle(), remaining)
+        _lastActivityAt() {
+            return Number(localStorage.getItem(FOCUS_SPEAK_ACTIVITY_KEY)) || 0
+        },
+        _checkFocusSpeakIdle() {
+            if (!this.focusSpeak) return
+            // Speaking counts as usage and must not turn auto-speak off mid-playback.
+            if (services.isSpeechActive()) {
+                this._markUserActivity(true)
+                return
+            }
+            const last = this._lastActivityAt()
+            if (last > 0 && Date.now() - last >= FOCUS_SPEAK_IDLE_MS) {
+                this._disableFocusSpeakByIdle()
+            }
         },
         _disableFocusSpeakByIdle() {
-            clearTimeout(this._focusSpeakIdleTimer)
-            this._focusSpeakIdleTimer = null
             if (!this.focusSpeak) return
             this.focusSpeak = false
             localStorage.setItem('speech_focus_speak', 'false')
@@ -221,6 +235,7 @@ const appConfig = {
         },
         _onWindowFocus() {
             if (!this.focusSpeak) return
+            this._markUserActivity(true)
             if (services.isSpeechActive() || this.statusMessage === 'On') return
             services.speakFromClipboard()
         },

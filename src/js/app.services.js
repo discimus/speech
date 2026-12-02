@@ -60,6 +60,12 @@ function normalizeSpeechContent(text) {
         .replaceAll("\n", " ")
 }
 
+function notifySpeechActivity(app) {
+    if (app && typeof app.notifySpeechActivity === "function") {
+        app.notifySpeechActivity()
+    }
+}
+
 function settleAfterCancel(ms = SPEECH_CANCEL_SETTLE_MS) {
     return new Promise(resolve => {
         let settled = false
@@ -198,6 +204,7 @@ const speechEngine = {
             this.startBaseline = performance.now() - startedAt
             this.active = true
             if (app) app.statusMessage = "On"
+            notifySpeechActivity(app)
         }
 
         const finish = () => {
@@ -205,6 +212,7 @@ const speechEngine = {
             this.clearStartTimer()
             this.active = false
             if (app) app.statusMessage = ""
+            notifySpeechActivity(app)
         }
 
         utterance.onend = finish
@@ -242,6 +250,7 @@ const speechEngine = {
         this.active = false
         window.speechSynthesis.cancel()
         if (this.app) this.app.statusMessage = ""
+        notifySpeechActivity(this.app)
     },
 
     handleDeviceChange() {
