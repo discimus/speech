@@ -1,0 +1,239 @@
+const fs = require("node:fs")
+const path = require("node:path")
+const vm = require("node:vm")
+
+const ROOT = path.resolve(__dirname, "..", "..")
+const SOURCES = ["app.audio-output.js", "app.speech-chunker.js", "app.services.js"]
+
+const FAST_TIMING = Object.freeze({ debounceMs: 5, settleMs: 5, enumerateTimeoutMs: 80, backoffMs: [10, 20] })
+
+function delay(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms))
+}
+
+async function waitFor(predicate, { timeout = 3000, message = "condition" } = {}) {
+    const startedAt = Date.now()
+    while (Date.now() - startedAt < timeout) {
+        if (predicate()) return
+        await delay(5)
+    }
+    throw new Error(`Timed out waiting for ${message}`)
+}
+
+class FakeUtterance {
+    constructor(text) {
+        this.text = text
+        this.volume = 1
+        this.rate = 1
+        this.voice = null
+        this.lang = ""
+    }
+}
+
+/**
+ * Scriptable speechSynthesis. `behavior(entry)` picks what happens to each utterance:
+ * "ok" (start + end), "audio-hardware" (error, never starts), "hang" (starts, never ends)
+ * or "silent" (never starts, no error).
+ */
+class FakeSpeechSynthesis {
+    constructor() {
+        this.speaking = false
+        this.pending = false
+        this.paused = false
+        this.log = []
+        this.completed = []
+        this.cancelCount = 0
+        this.behavior = () => "ok"
+        this.current = null
+    }
+
+    speak(utterance) {
+        const probe = utterance.volume === 0
+        const entry = { text: utterance.text, probe, outcome: null }
+        this.log.push(entry)
+
+        const behavior = this.behavior(entry)
+        const timers = []
+        const run = (ms, fn) => timers.push(setTimeout(fn, ms))
+        const finish = () => {
+            if (this.current === handle) {
+                this.current = null
+                this.speaking = false
+            }
+        }
+        const handle = { utterance, entry, timers, finish }
+        this.current = handle
+        this.speaking = true
+
+        if (behavior === "audio-hardware") {
+            run(2, () => {
+                entry.outcome = "audio-hardware"
+                finish()
+                if (utterance.onerror) utterance.onerror({ error: "audio-hardware" })
+            })
+        } else if (behavior === "silent") {
+            entry.outcome = "silent"
+        } else {
+            run(2, () => { if (utterance.onstart) utterance.onstart({}) })
+            if (behavior === "hang") {
+                entry.outcome = "hang"
+            } else {
+                run(6, () => {
+                    entry.outcome = "ok"
+                    if (!probe) this.completed.push(utterance.text)
+                    finish()
+                    if (utterance.onend) utterance.onend({})
+                })
+            }
+        }
+    }
+
+    cancel() {
+        this.cancelCount++
+        const handle = this.current
+        if (!handle) return
+        handle.timers.forEach(clearTimeout)
+        handle.entry.outcome = handle.entry.outcome || "canceled"
+        handle.finish()
+        setTimeout(() => {
+            if (handle.utterance.onerror) handle.utterance.onerror({ error: "canceled" })
+        }, 0)
+    }
+
+    get spoken() {
+        return this.log.filter(entry => !entry.probe).map(entry => entry.text)
+    }
+
+    get probes() {
+        return this.log.filter(entry => entry.probe)
+    }
+}
+
+class FakeMediaDevices extends EventTarget {
+    constructor(devices = []) {
+        super()
+        this.devices = devices
+        this.getUserMediaImpl = async () => ({ getTracks: () => [{ stop: () => { this.stoppedTracks++ } }] })
+        this.stoppedTracks = 0
+        this.enumerateImpl = async () => this.devices.slice()
+    }
+
+    enumerateDevices() {
+        return this.enumerateImpl()
+    }
+
+    getUserMedia(constraints) {
+        return this.getUserMediaImpl(constraints)
+    }
+
+    setDevices(devices, { emit = true } = {}) {
+        this.devices = devices
+        if (emit) this.dispatchEvent(new Event("devicechange"))
+    }
+}
+
+function output(deviceId, label, groupId) {
+    return { kind: "audiooutput", deviceId, label, groupId }
+}
+
+// Chromium-style list: a virtual "default" entry sharing groupId with the physical default.
+function chromeList({ defaultOf = "speakers", extra = [] } = {}) {
+    const physical = {
+        speakers: output("spk-1", "Speakers", "g-spk"),
+        headset: output("bt-1", "Headset BT", "g-bt")
+    }
+    const all = [physical[defaultOf], ...extra, ...Object.values(physical).filter(p => p !== physical[defaultOf])]
+    const def = physical[defaultOf]
+    return [output("default", `Default - ${def.label}`, def.groupId), ...all]
+}
+
+function makeEnv(mediaDevices) {
+    const documentRef = new EventTarget()
+    documentRef.visibilityState = "visible"
+    return { mediaDevices, windowRef: new EventTarget(), documentRef, secureContext: true }
+}
+
+function makeApp(overrides = {}) {
+    return {
+        voice: null,
+        speed: 1,
+        statusMessage: "",
+        playbackState: "idle",
+        outputNotice: null,
+        outputInfo: null,
+        outputTarget: null,
+        outputPolicy: "notify",
+        outputWaitSeconds: 0.4,
+        notifySpeechActivity() { },
+        ...overrides
+    }
+}
+
+/**
+ * Executes the real browser scripts inside a vm context that provides just enough of
+ * the DOM surface they touch. Returns the engine, the services facade and the factories.
+ */
+function loadApp({ synth = new FakeSpeechSynthesis(), mediaDevices = new FakeMediaDevices(chromeList()) } = {}) {
+    const store = new Map()
+    const windowStub = {
+        speechSynthesis: synth,
+        isSecureContext: true,
+        addEventListener() { },
+        removeEventListener() { }
+    }
+    const context = vm.createContext({
+        console,
+        setTimeout,
+        clearTimeout,
+        performance,
+        AbortController,
+        window: windowStub,
+        navigator: { mediaDevices, clipboard: {} },
+        localStorage: {
+            getItem: key => (store.has(key) ? store.get(key) : null),
+            setItem: (key, value) => store.set(key, String(value)),
+            removeItem: key => store.delete(key)
+        },
+        SpeechSynthesisUtterance: FakeUtterance
+    })
+
+    const code = SOURCES.map(name => fs.readFileSync(path.join(ROOT, "src", "js", name), "utf8")).join("\n;\n")
+    const api = vm.runInContext(
+        `${code}\n;({ speechEngine, services, outputMonitor, createAudioOutputMonitor, splitSpeechChunks, AUDIO_PROBE })`,
+        context,
+        { filename: "browser-bundle.js" }
+    )
+
+    return { ...api, synth, mediaDevices }
+}
+
+/** Engine wired to a fast monitor, a fake app and fresh fakes. */
+function createHarness({ appOverrides, mediaDevices, synth, engineTiming } = {}) {
+    const loaded = loadApp({ synth, mediaDevices })
+    const app = makeApp(appOverrides)
+    const monitor = loaded.createAudioOutputMonitor({
+        timing: FAST_TIMING,
+        getEnv: () => makeEnv(loaded.mediaDevices)
+    })
+    loaded.speechEngine.useApp(app)
+    loaded.speechEngine.useMonitor(monitor)
+    Object.assign(loaded.speechEngine.timing, engineTiming || {})
+    monitor.setTarget(app.outputTarget)
+    monitor.start()
+
+    return { ...loaded, app, monitor, engine: loaded.speechEngine, dispose: () => { monitor.stop(); loaded.speechEngine.abort() } }
+}
+
+module.exports = {
+    FAST_TIMING,
+    FakeMediaDevices,
+    FakeSpeechSynthesis,
+    chromeList,
+    createHarness,
+    delay,
+    loadApp,
+    makeApp,
+    makeEnv,
+    output,
+    waitFor
+}

@@ -1,6 +1,27 @@
 const FOCUS_SPEAK_IDLE_MS = 5 * 60 * 1000
 const FOCUS_SPEAK_IDLE_CHECK_MS = 15 * 1000
 const FOCUS_SPEAK_ACTIVITY_KEY = 'speech_focus_speak_last_activity'
+const OUTPUT_WAIT_SECONDS_OPTIONS = [5, 8, 15, 30, 60, 0]
+
+function readStoredJson(key, fallback) {
+    try {
+        const value = JSON.parse(localStorage.getItem(key))
+        return value === null || value === undefined ? fallback : value
+    } catch {
+        return fallback
+    }
+}
+
+function readStoredOutputPolicy() {
+    const stored = localStorage.getItem('speech_output_policy')
+    return Object.values(OUTPUT_POLICY).includes(stored) ? stored : OUTPUT_POLICY.NOTIFY
+}
+
+function readStoredOutputWaitSeconds() {
+    const stored = localStorage.getItem('speech_output_wait_s')
+    const seconds = stored === null ? NaN : Number(stored)
+    return OUTPUT_WAIT_SECONDS_OPTIONS.includes(seconds) ? seconds : OUTPUT_DEFAULT_WAIT_SECONDS
+}
 
 const appConfig = {
     data() {
@@ -20,7 +41,23 @@ const appConfig = {
             favoriteVoices: JSON.parse(localStorage.getItem('speech_fav_voices')) || [],
             focusSpeak: localStorage.getItem('speech_focus_speak') === 'true',
             focusSpeakIdleNotice: false,
-        showShortcuts: false
+        showShortcuts: false,
+            playbackState: PLAYBACK.IDLE,
+            outputNotice: null,
+            outputTarget: readStoredJson('speech_output_target', null),
+            outputPolicy: readStoredOutputPolicy(),
+            outputWaitSeconds: readStoredOutputWaitSeconds(),
+            outputWaitOptions: OUTPUT_WAIT_SECONDS_OPTIONS,
+            outputInfo: {
+                supported: false,
+                secureContext: false,
+                deviceChangeSupported: false,
+                permission: 'unknown',
+                outputs: [],
+                target: null,
+                targetMatchId: null,
+                targetStatus: { available: true, reason: 'no-target' }
+            }
         }
     },
     async mounted() {
@@ -45,10 +82,54 @@ const appConfig = {
         window.removeEventListener('pageshow', this._visibilityHandler)
         clearInterval(this._focusSpeakIdleInterval)
         clearTimeout(this._noticeTimer)
+        services.dispose()
+    },
+    computed: {
+        selectedOutputId: {
+            get() {
+                if (this.outputInfo.targetMatchId) return this.outputInfo.targetMatchId
+                return this.outputTarget ? '__missing__' : ''
+            },
+            set(deviceId) {
+                this.selectOutputTarget(deviceId)
+            }
+        },
+        outputStatusText() {
+            const info = this.outputInfo
+            if (!info.target) return ''
+            switch (info.targetStatus.reason) {
+                case 'ok':
+                    return 'Dispositivo encontrado e definido como saída padrão.'
+                case 'missing':
+                    return 'Dispositivo não encontrado. A reprodução aguardará ele aparecer.'
+                case 'not-default':
+                    return 'Dispositivo encontrado, mas não é a saída padrão do sistema.'
+                case 'unverified':
+                    return 'Não foi possível verificar o dispositivo: libere o acesso para identificá-lo.'
+                default:
+                    return ''
+            }
+        },
+        outputNoticeIcon() {
+            const icons = {
+                waiting: 'bluetooth_searching',
+                timeout: 'warning',
+                fallback: 'volume_up',
+                cancelled: 'cancel',
+                error: 'error'
+            }
+            return this.outputNotice ? icons[this.outputNotice.kind] || 'info' : 'info'
+        }
     },
     watch: {
         speed(val) {
             localStorage.setItem('speech_speed', val)
+        },
+        outputPolicy(val) {
+            localStorage.setItem('speech_output_policy', val)
+        },
+        outputWaitSeconds(val) {
+            localStorage.setItem('speech_output_wait_s', val)
         },
         voice(val) {
             if (!this.voiceSelectionReady) return
@@ -64,6 +145,30 @@ const appConfig = {
         },
         speakContentOnly() {
             services.speakCurrentContent()
+        },
+        async enableOutputAccess() {
+            await services.requestOutputAccess()
+        },
+        selectOutputTarget(deviceId) {
+            const output = this.outputInfo.outputs.find(o => o.deviceId === deviceId)
+            this.outputTarget = output
+                ? { deviceId: output.deviceId, label: output.label, groupId: output.groupId }
+                : null
+            if (this.outputTarget) {
+                localStorage.setItem('speech_output_target', JSON.stringify(this.outputTarget))
+            } else {
+                localStorage.removeItem('speech_output_target')
+            }
+            services.setOutputTarget(this.outputTarget)
+        },
+        playOnDefaultOutput() {
+            services.playOnDefaultOutput()
+        },
+        dismissOutputNotice() {
+            services.dismissOutputNotice()
+        },
+        formatOutputWait(seconds) {
+            return seconds === 0 ? 'Sem limite' : `${seconds} s`
         },
         async handleTagVoiceClick(tag) {
             await services.updateLanguageListBySelectedTag(tag)

@@ -50,6 +50,31 @@ const SPEECH_CANCEL_SETTLE_MS = 100
 const SPEECH_MIN_START_TIMEOUT_MS = 1200
 const SPEECH_MAX_START_TIMEOUT_MS = 5000
 const SPEECH_MAX_RETRIES = 1
+const SPEECH_MAX_RECOVERIES = 3
+const OUTPUT_DEFAULT_WAIT_SECONDS = 8
+
+const SPEECH_TIMING = Object.freeze({
+    probeTtlMs: 30000,
+    msPerChar: 90,
+    stallMinMs: 8000,
+    stallGraceMs: 3000
+})
+
+const PLAYBACK = Object.freeze({
+    IDLE: "idle",
+    PROBING: "probing",
+    WAITING: "waiting",
+    SPEAKING: "speaking",
+    BLOCKED: "blocked"
+})
+
+const OUTPUT_POLICY = Object.freeze({
+    NOTIFY: "notify",
+    DEFAULT: "default",
+    CANCEL: "cancel"
+})
+
+const DEVICE_SPEECH_ERRORS = ["audio-hardware", "audio-busy"]
 
 function normalizeSpeechContent(text) {
     return (text || "")
@@ -81,24 +106,72 @@ function settleAfterCancel(ms = SPEECH_CANCEL_SETTLE_MS) {
     })
 }
 
+function classifyProbeError(event) {
+    const code = event && event.error
+    return DEVICE_SPEECH_ERRORS.includes(code) ? AUDIO_PROBE.DEVICE_ERROR : AUDIO_PROBE.INCONCLUSIVE
+}
+
+function describeOutputWait(reason, target) {
+    const subject = target && target.label ? `"${target.label}"` : "O dispositivo selecionado"
+    switch (reason) {
+        case AUDIO_WAIT_REASON.MISSING:
+            return `${subject} não está disponível. Aguardando conexão.`
+        case AUDIO_WAIT_REASON.NOT_DEFAULT:
+            return `${subject} não é a saída padrão do sistema. Defina-o como padrão para ouvir nele.`
+        default:
+            return "A saída de áudio ainda não está pronta."
+    }
+}
+
 const speechEngine = {
     app: null,
+    monitor: null,
+    unsubscribeMonitor: null,
+    timing: { ...SPEECH_TIMING },
     generation: 0,
     active: false,
-    warmedUp: false,
-    warmingUp: false,
-    warmUpPromise: null,
+    playbackState: PLAYBACK.IDLE,
+    queue: null,
+    recoveries: 0,
+    waitController: null,
     startTimer: null,
+    stallTimer: null,
     startBaseline: 0,
-    devicesWatched: false,
+    utteranceSeq: 0,
+    currentUtteranceId: 0,
+    probeEpoch: 0,
+    probePromise: null,
+    probeReadyAt: 0,
 
     useApp(app) {
         this.app = app
         return this
     },
 
+    useMonitor(monitor) {
+        if (this.unsubscribeMonitor) this.unsubscribeMonitor()
+        this.monitor = monitor
+        this.unsubscribeMonitor = monitor.onChange(() => this.handleOutputChange())
+        return this
+    },
+
     isActive() {
         return this.active || window.speechSynthesis.speaking
+    },
+
+    setState(state) {
+        this.playbackState = state
+        if (this.app) this.app.playbackState = state
+    },
+
+    setNotice(kind, message, extra = {}) {
+        if (this.app) this.app.outputNotice = { kind, message, ...extra }
+    },
+
+    clearNotice(kind) {
+        const app = this.app
+        if (!app || !app.outputNotice) return
+        if (!kind || app.outputNotice.kind === kind) app.outputNotice = null
     },
 
     buildUtterance(content) {
@@ -118,6 +191,13 @@ const speechEngine = {
         return Math.min(Math.max(raw, SPEECH_MIN_START_TIMEOUT_MS), SPEECH_MAX_START_TIMEOUT_MS)
     },
 
+    outputWaitMs() {
+        const raw = this.app ? this.app.outputWaitSeconds : null
+        const seconds = raw === "" || raw === null || raw === undefined ? NaN : Number(raw)
+        if (!Number.isFinite(seconds) || seconds < 0) return OUTPUT_DEFAULT_WAIT_SECONDS * 1000
+        return seconds * 1000
+    },
+
     clearStartTimer() {
         if (this.startTimer !== null) {
             clearTimeout(this.startTimer)
@@ -125,20 +205,52 @@ const speechEngine = {
         }
     },
 
-    warmUp() {
-        if (this.warmedUp) return Promise.resolve(true)
-        if (this.warmUpPromise) return this.warmUpPromise
+    clearStallTimer() {
+        if (this.stallTimer !== null) {
+            clearTimeout(this.stallTimer)
+            this.stallTimer = null
+        }
+    },
 
-        this.warmingUp = true
-        this.warmUpPromise = new Promise(resolve => {
+    // Events of an utterance we no longer own (cancelled, retried, superseded) must be ignored.
+    invalidateUtterance() {
+        this.currentUtteranceId = ++this.utteranceSeq
+    },
+
+    cancelWait() {
+        if (this.waitController) {
+            this.waitController.abort()
+            this.waitController = null
+        }
+    },
+
+    invalidateProbe() {
+        this.probeEpoch++
+        this.probePromise = null
+        this.probeReadyAt = 0
+        this.startBaseline = 0
+    },
+
+    // A silent utterance used as a readiness handshake. Only speechSynthesis'
+    // "audio-hardware"/"audio-busy" errors are conclusive; anything else (no start event,
+    // other errors) is inconclusive and must not block playback.
+    probeOutput({ force = false } = {}) {
+        const fresh = performance.now() - this.probeReadyAt < this.timing.probeTtlMs
+        if (!force && this.probeReadyAt > 0 && fresh) return Promise.resolve(AUDIO_PROBE.OK)
+        if (this.probePromise) return this.probePromise
+
+        const epoch = this.probeEpoch
+        const promise = new Promise(resolve => {
             let settled = false
-            const done = ok => {
+            let timer = null
+            const done = result => {
                 if (settled) return
                 settled = true
-                this.warmingUp = false
-                this.warmUpPromise = null
-                if (ok) this.warmedUp = true
-                resolve(ok)
+                clearTimeout(timer)
+                if (result === AUDIO_PROBE.OK && epoch === this.probeEpoch) {
+                    this.probeReadyAt = performance.now()
+                }
+                resolve(result)
             }
 
             try {
@@ -149,136 +261,373 @@ const speechEngine = {
 
                 utterance.onstart = () => {
                     started = true
-                    this.startBaseline = performance.now() - startedAt
+                    if (epoch === this.probeEpoch) this.startBaseline = performance.now() - startedAt
                 }
-                utterance.onend = () => done(started)
-                utterance.onerror = () => done(false)
+                utterance.onend = () => done(started ? AUDIO_PROBE.OK : AUDIO_PROBE.INCONCLUSIVE)
+                utterance.onerror = event => done(classifyProbeError(event))
 
                 window.speechSynthesis.speak(utterance)
 
-                setTimeout(() => {
-                    if (!started) {
-                        window.speechSynthesis.cancel()
-                        done(false)
+                timer = setTimeout(() => {
+                    if (started) {
+                        done(AUDIO_PROBE.OK)
                     } else {
-                        done(true)
+                        window.speechSynthesis.cancel()
+                        done(AUDIO_PROBE.INCONCLUSIVE)
                     }
                 }, this.startTimeout())
             } catch (e) {
                 console.log(e)
-                done(false)
+                done(AUDIO_PROBE.INCONCLUSIVE)
             }
         })
 
-        return this.warmUpPromise
+        this.probePromise = promise
+        promise.then(() => {
+            if (this.probePromise === promise) this.probePromise = null
+        })
+        return promise
+    },
+
+    beginRequest() {
+        const generation = ++this.generation
+        this.cancelWait()
+        this.clearStartTimer()
+        this.clearStallTimer()
+        this.invalidateUtterance()
+        this.queue = null
+        this.recoveries = 0
+        this.active = true
+        this.clearNotice()
+        this.setState(PLAYBACK.PROBING)
+        return generation
     },
 
     async speakText(content) {
         if (!content || content.trim().length === 0) return
 
-        const generation = ++this.generation
-        this.active = true
+        const chunks = splitSpeechChunks(content)
+        if (chunks.length === 0) return
+
+        const generation = this.beginRequest()
 
         window.speechSynthesis.cancel()
-        this.clearStartTimer()
-
         await settleAfterCancel()
         if (generation !== this.generation) return
 
-        await this.warmUp()
-        if (generation !== this.generation) return
-
-        this.runUtterance(content, generation, 0)
+        this.queue = { chunks, index: 0 }
+        // Resolves once the request is accepted; waiting for the output can take a long
+        // time and is observable through playbackState/outputNotice, not this promise.
+        this.runQueue(generation)
     },
 
-    runUtterance(content, generation, attempt) {
+    runQueue(generation) {
+        this.startQueue(generation).catch(e => console.log(e))
+    },
+
+    awaitOutput(generation) {
+        if (!this.monitor) return Promise.resolve({ status: "ready", reason: "no-monitor" })
+
+        const controller = new AbortController()
+        const monitor = this.monitor
+        this.waitController = controller
+        this.setState(PLAYBACK.PROBING)
+
+        return monitor.ensureReady({
+            signal: controller.signal,
+            timeoutMs: this.outputWaitMs(),
+            probe: attempt => this.probeOutput({ force: attempt > 0 }),
+            onWaiting: reason => {
+                if (generation !== this.generation) return
+                this.setState(PLAYBACK.WAITING)
+                this.setNotice("waiting", describeOutputWait(reason, monitor.getTarget()), {
+                    canPlayDefault: true,
+                    canCancel: true
+                })
+            }
+        }).finally(() => {
+            if (this.waitController === controller) this.waitController = null
+        })
+    },
+
+    // Waits for the output, then plays the queue from the current chunk. Used for the
+    // first start and to resume the same chunk after an interruption.
+    async startQueue(generation) {
+        let outcome
+        try {
+            outcome = await this.awaitOutput(generation)
+        } catch (e) {
+            // Never trap the user behind the gate: behave like before the gate existed.
+            console.log(e)
+            outcome = { status: "ready", reason: "error" }
+        }
+        if (generation !== this.generation) return
+
+        if (outcome.status === "ready") {
+            this.clearNotice("waiting")
+            this.playCurrent(generation, 0)
+        } else if (outcome.status === "timeout") {
+            this.handleOutputTimeout(generation, outcome)
+        }
+    },
+
+    handleOutputTimeout(generation, outcome) {
         const app = this.app
-        const utterance = this.buildUtterance(content)
+        const policy = app && app.outputPolicy ? app.outputPolicy : OUTPUT_POLICY.NOTIFY
+        const target = this.monitor ? this.monitor.getTarget() : null
+        const seconds = Math.round(this.outputWaitMs() / 1000)
+        const detail = `Tempo esgotado (${seconds} s). ${describeOutputWait(outcome.reason, target)}`
+
+        if (policy === OUTPUT_POLICY.DEFAULT) {
+            this.setNotice("fallback", `${detail} Reproduzindo na saída padrão do sistema.`)
+            this.playCurrent(generation, 0)
+            return
+        }
+
+        if (policy === OUTPUT_POLICY.CANCEL) {
+            this.abort()
+            this.setNotice("cancelled", `${detail} Reprodução cancelada.`)
+            return
+        }
+
+        this.active = false
+        this.setState(PLAYBACK.BLOCKED)
+        this.setNotice("timeout", detail, { canPlayDefault: true, canCancel: true })
+        notifySpeechActivity(app)
+    },
+
+    // User chose to stop waiting and speak on whatever the system default output is.
+    playOnDefault() {
+        const waiting = this.playbackState === PLAYBACK.BLOCKED || this.playbackState === PLAYBACK.WAITING
+        if (!waiting || !this.queue) return
+
+        const generation = ++this.generation
+        this.cancelWait()
+        this.recoveries = 0
+        this.active = true
+        this.setNotice("fallback", "Reproduzindo na saída padrão do sistema.")
+
+        window.speechSynthesis.cancel()
+        settleAfterCancel().then(() => {
+            if (generation !== this.generation) return
+            this.playCurrent(generation, 0)
+        })
+    },
+
+    playCurrent(generation, attempt) {
+        const app = this.app
+        const queue = this.queue
+        if (!queue || generation !== this.generation) return
+
+        const chunk = queue.chunks[queue.index]
+        if (chunk === undefined) {
+            this.finishPlayback(generation)
+            return
+        }
+
+        const utteranceId = ++this.utteranceSeq
+        this.currentUtteranceId = utteranceId
+        const isCurrent = () => generation === this.generation && utteranceId === this.currentUtteranceId
+
+        const utterance = this.buildUtterance(chunk)
         const startedAt = performance.now()
         let started = false
 
         utterance.onstart = () => {
-            if (generation !== this.generation) return
+            if (!isCurrent()) return
             started = true
             this.clearStartTimer()
             this.startBaseline = performance.now() - startedAt
             this.active = true
+            this.setState(PLAYBACK.SPEAKING)
             if (app) app.statusMessage = "On"
+            this.armStallTimer(generation, utteranceId, chunk)
             notifySpeechActivity(app)
         }
 
-        const finish = () => {
-            if (generation !== this.generation) return
+        utterance.onboundary = () => {
+            if (isCurrent() && started) this.armStallTimer(generation, utteranceId, chunk)
+        }
+
+        utterance.onend = () => {
+            if (!isCurrent()) return
             this.clearStartTimer()
-            this.active = false
-            if (app) app.statusMessage = ""
-            notifySpeechActivity(app)
+            this.clearStallTimer()
+            this.recoveries = 0
+            queue.index++
+            if (queue.index >= queue.chunks.length) {
+                this.finishPlayback(generation)
+            } else {
+                this.playCurrent(generation, 0)
+            }
         }
 
-        utterance.onend = finish
-        utterance.onerror = finish
+        utterance.onerror = event => {
+            if (!isCurrent()) return
+            this.clearStartTimer()
+            this.clearStallTimer()
+            if (DEVICE_SPEECH_ERRORS.includes(event && event.error)) {
+                this.recoverCurrentChunk(generation)
+            } else {
+                this.finishPlayback(generation)
+            }
+        }
 
         window.speechSynthesis.speak(utterance)
 
+        this.clearStartTimer()
         this.startTimer = setTimeout(() => {
             this.startTimer = null
-            if (generation !== this.generation) return
-            if (started) return
+            if (!isCurrent() || started) return
 
             if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
                 this.active = true
+                this.setState(PLAYBACK.SPEAKING)
                 if (app) app.statusMessage = "On"
                 return
             }
 
             if (attempt >= SPEECH_MAX_RETRIES) {
-                finish()
+                this.finishPlayback(generation)
                 return
             }
 
+            this.invalidateUtterance()
             window.speechSynthesis.cancel()
             settleAfterCancel().then(() => {
                 if (generation !== this.generation) return
-                this.runUtterance(content, generation, attempt + 1)
+                this.playCurrent(generation, attempt + 1)
             })
         }, this.startTimeout())
     },
 
+    // The browser exposes no playback position, so a stalled utterance is detected by
+    // silence: no boundary/end event for longer than the chunk should take.
+    armStallTimer(generation, utteranceId, chunk) {
+        this.clearStallTimer()
+        const rate = Math.max(Number(this.app && this.app.speed) || 1, 0.1)
+        const expected = (chunk.length * this.timing.msPerChar) / rate
+        const delay = Math.max(this.timing.stallMinMs, expected * 1.5 + this.timing.stallGraceMs)
+
+        this.stallTimer = setTimeout(() => {
+            this.stallTimer = null
+            if (generation !== this.generation || utteranceId !== this.currentUtteranceId) return
+            this.recoverCurrentChunk(generation)
+        }, delay)
+    },
+
+    // Interrupted mid-chunk (device error, output lost, stall): re-run the same chunk
+    // once the output is ready again. Text already completed is never repeated.
+    recoverCurrentChunk(generation) {
+        if (generation !== this.generation || !this.queue) return
+
+        this.clearStartTimer()
+        this.clearStallTimer()
+        this.invalidateUtterance()
+
+        if (this.recoveries >= SPEECH_MAX_RECOVERIES) {
+            window.speechSynthesis.cancel()
+            this.finishPlayback(generation)
+            this.setNotice("error", "Não foi possível retomar a leitura. Verifique a saída de áudio e tente novamente.")
+            return
+        }
+
+        this.recoveries++
+        this.active = true
+        window.speechSynthesis.cancel()
+        if (this.app) this.app.statusMessage = ""
+        this.setState(PLAYBACK.PROBING)
+
+        settleAfterCancel().then(() => {
+            if (generation !== this.generation) return
+            this.runQueue(generation)
+        })
+    },
+
+    finishPlayback(generation) {
+        if (generation !== this.generation) return
+        this.clearStartTimer()
+        this.clearStallTimer()
+        this.invalidateUtterance()
+        this.queue = null
+        this.active = false
+        this.setState(PLAYBACK.IDLE)
+        if (this.app) this.app.statusMessage = ""
+        notifySpeechActivity(this.app)
+    },
+
     abort() {
         this.generation++
+        this.cancelWait()
         this.clearStartTimer()
+        this.clearStallTimer()
+        this.invalidateUtterance()
+        this.queue = null
         this.active = false
+        this.setState(PLAYBACK.IDLE)
+        this.clearNotice()
         window.speechSynthesis.cancel()
         if (this.app) this.app.statusMessage = ""
         notifySpeechActivity(this.app)
     },
 
-    handleDeviceChange() {
-        this.warmedUp = false
-        this.warmingUp = false
-        this.warmUpPromise = null
-        this.startBaseline = 0
-    },
+    handleOutputChange() {
+        this.invalidateProbe()
 
-    watchDevices() {
-        if (this.devicesWatched) return
-        if (navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === "function") {
-            navigator.mediaDevices.addEventListener("devicechange", () => this.handleDeviceChange())
-            this.devicesWatched = true
-        }
+        if (this.playbackState !== PLAYBACK.SPEAKING || !this.queue || !this.monitor) return
+
+        const generation = this.generation
+        this.monitor.checkTarget().then(check => {
+            if (generation !== this.generation || this.playbackState !== PLAYBACK.SPEAKING) return
+            if (!check.available) this.recoverCurrentChunk(generation)
+        })
     }
 }
+
+const outputMonitor = createAudioOutputMonitor()
 
 const services = {
     sortTagsByFavorite,
     sortVoicesByFavorite,
     buildVoiceList,
     app: null,
+    unsubscribeOutput: null,
     useApp(app) {
         this.app = app
         speechEngine.useApp(app)
-        speechEngine.watchDevices()
+        speechEngine.useMonitor(outputMonitor)
+
+        if (this.unsubscribeOutput) this.unsubscribeOutput()
+        this.unsubscribeOutput = outputMonitor.onChange(() => this.syncOutputInfo())
+
+        outputMonitor.setTarget(app.outputTarget)
+        outputMonitor.start()
+        this.syncOutputInfo()
         return this
+    },
+    dispose() {
+        if (this.unsubscribeOutput) this.unsubscribeOutput()
+        this.unsubscribeOutput = null
+        outputMonitor.stop()
+        speechEngine.abort()
+    },
+    syncOutputInfo() {
+        if (this.app) this.app.outputInfo = outputMonitor.snapshot()
+    },
+    setOutputTarget(target) {
+        outputMonitor.setTarget(target)
+        this.syncOutputInfo()
+    },
+    async requestOutputAccess() {
+        const result = await outputMonitor.requestPermission()
+        this.syncOutputInfo()
+        return result
+    },
+    playOnDefaultOutput() {
+        speechEngine.playOnDefault()
+    },
+    dismissOutputNotice() {
+        speechEngine.clearNotice()
     },
     async updateLanguageListBySelectedTag(tag) {
         const self = this.app

@@ -287,6 +287,19 @@ input[type="range"]::-moz-range-thumb {
     box-shadow: 0 0 0 4px var(--focus-ring);
 }
 
+/* ── Output status ── */
+.t-status-waiting {
+    color: #d97706;
+}
+
+.dark .t-status-waiting {
+    color: #fbbf24;
+}
+
+.t-status-blocked {
+    color: var(--danger-text);
+}
+
 /* ── Focus-speak active toggle ── */
 .focus-speak-on {
     background: #6366f1 !important;
