@@ -165,6 +165,7 @@ const speechEngine = {
     setState(state) {
         this.playbackState = state
         if (this.app) this.app.playbackState = state
+        if (state === PLAYBACK.IDLE && this.app) this.app.playbackProgress = null
     },
 
     setNotice(kind, message, extra = {}) {
@@ -426,6 +427,11 @@ const speechEngine = {
         if (chunk === undefined) {
             this.finishPlayback(generation)
             return
+        }
+        if (app) {
+            app.playbackProgress = queue.chunks.length > 1
+                ? { current: queue.index + 1, total: queue.chunks.length }
+                : null
         }
 
         const utteranceId = ++this.utteranceSeq

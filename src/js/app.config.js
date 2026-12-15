@@ -4,6 +4,7 @@ import {
     OUTPUT_POLICY,
     PLAYBACK
 } from "./app.services.js"
+import { filterVoices } from "./app.voice-filter.js"
 
 const FOCUS_SPEAK_IDLE_MS = 5 * 60 * 1000
 const FOCUS_SPEAK_IDLE_CHECK_MS = 15 * 1000
@@ -39,7 +40,8 @@ const appConfig = {
             voice: null,
             voiceSelectionReady: false,
             speed: parseFloat(localStorage.getItem('speech_speed')) || 1,
-            speechContent: "",
+            speechContent: localStorage.getItem('speech_draft') || "",
+            playbackProgress: null,
             buttonSpeechTextContent: "Paste and speech",
             statusMessage: "",
             theme: localStorage.getItem('speech_theme') || 'light',
@@ -54,6 +56,7 @@ const appConfig = {
             showShortcuts: false,
             settingsOpen: false,
             voiceListOpen: false,
+            voiceFilter: '',
             languageListOpen: false,
             playbackState: PLAYBACK.IDLE,
             outputNotice: null,
@@ -134,11 +137,35 @@ const appConfig = {
             }
             return this.outputNotice ? icons[this.outputNotice.kind] || 'info' : 'info'
         },
+        filteredVoices() {
+            return filterVoices(this.sortedVoices, this.voiceFilter, lang => this.getLangGroupName(lang))
+        },
         sortedVoices() {
             return services.sortVoicesByFavorite(this.voices, this.favoriteVoices)
         },
+        wordCount() {
+            const trimmed = this.speechContent.trim()
+            return trimmed.length === 0 ? 0 : trimmed.split(/\s+/).length
+        },
+        listenDuration() {
+            if (this.wordCount === 0) return ''
+            // Typical speech rate of about 150 words per minute, scaled by the current speed.
+            const seconds = Math.round(this.wordCount / (150 * this.speed) * 60)
+            if (seconds < 60) return '~' + Math.max(seconds, 1) + ' s'
+            return '~' + Math.round(seconds / 60) + ' min'
+        },
+        progressLabel() {
+            const p = this.playbackProgress
+            return p ? 'trecho ' + p.current + ' de ' + p.total : ''
+        },
+        progressPercent() {
+            const p = this.playbackProgress
+            return p ? Math.round((p.current - 1) / p.total * 100) : 0
+        },
         playbackStatus() {
-            if (this.statusMessage === 'On') return { text: 'Reproduzindo', tone: 'active' }
+            if (this.statusMessage === 'On') {
+                return { text: this.progressLabel ? 'Reproduzindo · ' + this.progressLabel : 'Reproduzindo', tone: 'active' }
+            }
             switch (this.playbackState) {
                 case 'probing': return { text: 'Verificando saída', tone: 'warning' }
                 case 'waiting': return { text: 'Aguardando dispositivo de saída', tone: 'warning' }
@@ -190,6 +217,16 @@ const appConfig = {
         }
     },
     watch: {
+        voiceListOpen(val) {
+            if (!val) this.voiceFilter = ''
+        },
+        speechContent(val) {
+            try {
+                localStorage.setItem('speech_draft', val)
+            } catch (e) {
+                console.log(e)
+            }
+        },
         speed(val) {
             localStorage.setItem('speech_speed', val)
         },
@@ -284,7 +321,7 @@ const appConfig = {
                 if (this.playbackState === 'waiting') return 'Aguardando dispositivo de saída'
                 if (this.playbackState === 'blocked') return 'Bloqueado — escolha uma opção'
                 if (this.playbackState === 'probing') return 'Verificando saída'
-                return 'Reproduzindo agora'
+                return this.progressLabel ? 'Reproduzindo · ' + this.progressLabel : 'Reproduzindo agora'
             }
             if (item.status === 'pending') return 'Aguardando na fila'
             if (item.status === 'error') {
@@ -475,6 +512,12 @@ const appConfig = {
             this._noticeTimer = setTimeout(() => { this.focusSpeakIdleNotice = false }, 5000)
         },
         _onKeyDown(e) {
+            const overlayOpen = this.showShortcuts || this.voiceListOpen || this.languageListOpen
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !overlayOpen && !this.primaryDisabled) {
+                e.preventDefault()
+                this.handlePrimaryAction()
+                return
+            }
             if (e.key === 'F2' && !['INPUT', 'TEXTAREA'].includes(e.target.tagName)) {
                 e.preventDefault()
                 this.toggleFocusSpeak()
@@ -494,6 +537,12 @@ const appConfig = {
         },
         openVoiceList() {
             this.voiceListOpen = true
+            this.$nextTick(() => {
+                if (this.$refs.voiceSearch) this.$refs.voiceSearch.focus()
+            })
+        },
+        chooseFirstFilteredVoice() {
+            if (this.filteredVoices.length > 0) this.chooseVoice(this.filteredVoices[0])
         },
         openLanguageList() {
             this.languageListOpen = true

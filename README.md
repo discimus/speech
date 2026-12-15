@@ -73,6 +73,10 @@ interromper a leitura atual. Se nada estiver tocando, o item começa imediatamen
   continua substituindo a fila.
 - A fila vive apenas em memória (não sobrevive a recarregar a página).
 
+- **Rascunho:** o texto digitado é salvo localmente e volta ao recarregar a página.
+- **Atalho:** Ctrl+Enter executa a ação principal (ler, adicionar à fila ou parar).
+- **Progresso:** em textos longos, a barra e o status mostram o trecho que está sendo lido.
+
 ## Testes
 
 ```

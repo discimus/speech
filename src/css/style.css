@@ -503,6 +503,20 @@ input[type="range"]::-moz-range-thumb {
     background: var(--md-primary);
 }
 
+/* ── Playback progress (Material 3 linear progress indicator) ── */
+.progress-track {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--md-secondary-container);
+    overflow: hidden;
+}
+.progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--md-primary);
+    transition: width .3s ease;
+}
+
 /* ── Playback status ── */
 .status-dot {
     width: 0.5rem;

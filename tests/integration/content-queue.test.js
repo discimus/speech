@@ -14,6 +14,21 @@ async function waitQueueFinished(h, count) {
     )
 }
 
+test("playback progress reports the current chunk of a long text and clears when playback stops", async t => {
+    const sentence = "Palavra ".repeat(16).trim() + "."
+    const h = createHarness()
+    t.after(h.dispose)
+    h.synth.behavior = entry => (entry.probe ? "ok" : "hang")
+
+    h.queue.enqueue(`${sentence} ${sentence} ${sentence}`)
+    await waitFor(() => Boolean(h.app.playbackProgress), { message: "playback progress" })
+    assert.equal(h.app.playbackProgress.current, 1)
+    assert.equal(h.app.playbackProgress.total, 3)
+
+    h.services.abort()
+    assert.equal(h.app.playbackProgress, null)
+})
+
 test("plays queued contents sequentially, in order, without interrupting the current one", async t => {
     const h = createHarness()
     t.after(h.dispose)

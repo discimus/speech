@@ -143,10 +143,15 @@
             <main class="t-bg-surface rounded-2xl border t-border-light t-shadow-card p-5 flex flex-col gap-5 transition-colors duration-200">
 
                 <section class="flex flex-col gap-2">
-                    <label for="speech-text" class="text-sm font-semibold t-text-label flex items-center gap-1.5">
-                        <span class="material-symbols-rounded t-icon-accent text-lg">edit_note</span>
-                        <span>Texto</span>
-                    </label>
+                    <div class="flex items-center justify-between gap-3">
+                        <label for="speech-text" class="text-sm font-semibold t-text-label flex items-center gap-1.5">
+                            <span class="material-symbols-rounded t-icon-accent text-lg">edit_note</span>
+                            <span>Texto</span>
+                        </label>
+                        <span v-if="wordCount > 0" class="text-xs t-text-muted font-semibold whitespace-nowrap">
+                            {{ wordCount }} {{ wordCount === 1 ? 'palavra' : 'palavras' }} · {{ listenDuration }}
+                        </span>
+                    </div>
                     <textarea id="speech-text" v-model="speechContent" rows="6"
                         class="p-3.5 rounded-xl border t-border-light t-bg-input t-text-body t-placeholder t-focus-ring outline-none transition-all duration-200 text-sm font-medium resize-y leading-relaxed shadow-inner"
                         placeholder="Digite ou cole um texto. Use Colar para ler o que está na área de transferência."></textarea>
@@ -174,7 +179,7 @@
                     <button type="button" @click="handlePrimaryAction" :disabled="primaryDisabled"
                         :class="primaryAction.kind === 'stop' ? 'btn-danger' : 'btn-primary'"
                         class="w-full min-h-[3rem] text-base"
-                        :title="primaryAction.kind === 'stop' ? 'Interromper a leitura' + (queueRemainingCount > 1 ? ' e limpar a fila' : '') : ''">
+                        :title="primaryAction.kind === 'stop' ? 'Interromper a leitura' + (queueRemainingCount > 1 ? ' e limpar a fila' : '') : 'Atalho: Ctrl + Enter'">
                         <span class="material-symbols-rounded text-xl">{{ primaryAction.icon }}</span>
                         <span>{{ primaryAction.label }}</span>
                     </button>
@@ -187,6 +192,11 @@
                             <span class="t-text-label" aria-live="polite">{{ playbackStatus.text }}</span>
                         </div>
                         <span v-if="queueRemainingCount > 0" class="t-text-muted whitespace-nowrap">{{ queueRemainingCount }} na fila</span>
+                    </div>
+
+                    <div v-if="playbackProgress" class="progress-track" role="progressbar"
+                        aria-label="Progresso da leitura" :aria-valuemin="0" :aria-valuemax="100" :aria-valuenow="progressPercent">
+                        <div class="progress-fill" :style="{ width: progressPercent + '%' }"></div>
                     </div>
 
                     <!-- Queue feedback (always mounted so screen readers announce updates) -->
@@ -279,6 +289,19 @@
                         </span>
                     </button>
 
+                    <div v-if="getFavoritedVoices().length > 0" class="flex flex-row flex-wrap gap-1.5">
+                        <button type="button" v-for="v in getFavoritedVoices()" :key="'fav-' + v.name" @click="selectVoice(v)"
+                            class="h-8 px-3 select-none rounded-full border text-xs font-semibold inline-flex items-center gap-1 transition-all duration-200 active:scale-95"
+                            :aria-pressed="voice && voice.name === v.name ? 'true' : 'false'"
+                            :class="voice && voice.name === v.name
+                                ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white border-transparent shadow-sm'
+                                : 't-chip t-chip-hover'">
+                            <span class="text-amber-400 text-xs">&#9733;</span>
+                            <span v-if="getFlagByLang(v.lang)" class="text-xs">{{ getFlagByLang(v.lang) }}</span>
+                            <span>{{ v.name }}</span>
+                        </button>
+                    </div>
+
                     <button type="button" @click="openLanguageList" class="voice-picker" aria-haspopup="dialog"
                         title="Escolher os idiomas das vozes">
                         <span class="flex items-center gap-2 min-w-0">
@@ -323,11 +346,19 @@
                                 <span class="material-symbols-rounded text-xl select-none">close</span>
                             </button>
                         </div>
+                        <div class="relative flex items-center">
+                            <span class="material-symbols-rounded absolute left-3 t-icon-muted pointer-events-none text-lg">search</span>
+                            <input ref="voiceSearch" v-model="voiceFilter" type="search" name="voice-search" id="voice-search"
+                                placeholder="Buscar por nome, idioma ou código"
+                                aria-label="Buscar vozes"
+                                @keydown.enter.prevent="chooseFirstFilteredVoice"
+                                class="w-full pl-10 pr-3 py-2.5 t-bg-input border t-border-light rounded-xl t-text-body text-sm font-medium t-focus-ring outline-none">
+                        </div>
                         <p class="text-xs t-text-muted font-medium">
-                            Vozes dos idiomas selecionados. Favoritas aparecem primeiro.
+                            {{ filteredVoices.length }} de {{ sortedVoices.length }} vozes. Favoritas aparecem primeiro.
                         </p>
-                        <ul v-if="sortedVoices.length > 0" class="flex flex-col gap-1.5 max-h-[60vh] overflow-y-auto pr-1" aria-label="Vozes disponíveis">
-                            <li v-for="v in sortedVoices" :key="v.name" class="flex items-center gap-2 min-w-0">
+                        <ul v-if="filteredVoices.length > 0" class="flex flex-col gap-1.5 max-h-[60vh] overflow-y-auto pr-1" aria-label="Vozes disponíveis">
+                            <li v-for="v in filteredVoices" :key="v.name" class="flex items-center gap-2 min-w-0">
                                 <button type="button" class="voice-option grow min-w-0" @click="chooseVoice(v)"
                                     :aria-pressed="voice && voice.name === v.name ? 'true' : 'false'">
                                     <span v-if="getFlagByLang(v.lang)" class="text-sm">{{ getFlagByLang(v.lang) }}</span>
@@ -344,6 +375,9 @@
                                 </button>
                             </li>
                         </ul>
+                        <p v-else-if="sortedVoices.length > 0" class="text-sm t-text-muted font-medium">
+                            Nenhuma voz encontrada para "{{ voiceFilter }}".
+                        </p>
                         <p v-else class="text-sm t-text-muted font-medium">
                             Nenhuma voz disponível. Escolha ao menos um idioma em "Idiomas das vozes".
                         </p>
@@ -425,6 +459,10 @@
                             <div class="flex items-center justify-between px-3 py-2.5 rounded-xl t-bg-raised">
                                 <kbd class="shortcut-kbd">F2</kbd>
                                 <span class="text-sm t-text-label text-right">Ativar/desativar ler ao focar a janela</span>
+                            </div>
+                            <div class="flex items-center justify-between px-3 py-2.5 rounded-xl t-bg-raised">
+                                <kbd class="shortcut-kbd">Ctrl + Enter</kbd>
+                                <span class="text-sm t-text-label text-right">Ler, adicionar à fila ou parar</span>
                             </div>
                             <div class="flex items-center justify-between px-3 py-2.5 rounded-xl t-bg-raised">
                                 <kbd class="shortcut-kbd">Esc</kbd>
