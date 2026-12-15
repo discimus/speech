@@ -52,6 +52,9 @@ const appConfig = {
             queueItems: [],
             queueFeedback: null,
             showShortcuts: false,
+            settingsOpen: false,
+            voiceListOpen: false,
+            languageListOpen: false,
             playbackState: PLAYBACK.IDLE,
             outputNotice: null,
             outputTarget: readStoredJson('speech_output_target', null),
@@ -131,8 +134,17 @@ const appConfig = {
             }
             return this.outputNotice ? icons[this.outputNotice.kind] || 'info' : 'info'
         },
-        queueActiveCount() {
-            return this.queueItems.filter(item => item.status !== 'done').length
+        sortedVoices() {
+            return services.sortVoicesByFavorite(this.voices, this.favoriteVoices)
+        },
+        playbackStatus() {
+            if (this.statusMessage === 'On') return { text: 'Reproduzindo', tone: 'active' }
+            switch (this.playbackState) {
+                case 'probing': return { text: 'Verificando saída', tone: 'warning' }
+                case 'waiting': return { text: 'Aguardando dispositivo de saída', tone: 'warning' }
+                case 'blocked': return { text: 'Bloqueado: escolha uma ação', tone: 'danger' }
+                default: return { text: 'Pronto', tone: 'idle' }
+            }
         },
         queueRemainingCount() {
             return this.queueItems.filter(item => item.status === 'pending' || item.status === 'speaking').length
@@ -141,9 +153,9 @@ const appConfig = {
             return this.queueItems.filter(item => item.status === 'pending' || item.status === 'error').length
         },
         primaryActionLabel() {
-            if (!this.queueMode) return this.buttonSpeechTextContent
             const pastes = this.buttonSpeechTextContent.toLowerCase().includes('paste')
-            return pastes ? 'Colar e adicionar à fila' : 'Adicionar à fila'
+            if (this.queueMode) return pastes ? 'Colar e adicionar' : 'Adicionar'
+            return pastes ? 'Colar e ler' : 'Ler'
         },
         primaryActionIcon() {
             const pastes = this.buttonSpeechTextContent.toLowerCase().includes('paste')
@@ -177,6 +189,9 @@ const appConfig = {
         speakContentOnly() {
             const result = services.speakCurrentContent()
             this._handleQueueResult(result)
+        },
+        setQueueMode(enabled) {
+            if (this.queueMode !== enabled) this.toggleQueueMode()
         },
         toggleQueueMode() {
             this.queueMode = !this.queueMode
@@ -433,9 +448,40 @@ const appConfig = {
                 e.preventDefault()
                 this.toggleFocusSpeak()
             }
+            if (e.key === 'Escape' && this.voiceListOpen) {
+                this.voiceListOpen = false
+            }
+            if (e.key === 'Escape' && this.languageListOpen) {
+                this.languageListOpen = false
+            }
+            if (e.key === 'Escape' && this.settingsOpen) {
+                this.settingsOpen = false
+            }
             if (e.key === 'Escape' && this.showShortcuts) {
                 this.showShortcuts = false
             }
+        },
+        openVoiceList() {
+            this.voiceListOpen = true
+        },
+        openLanguageList() {
+            this.languageListOpen = true
+        },
+        closeLanguageList() {
+            this.languageListOpen = false
+        },
+        closeVoiceList() {
+            this.voiceListOpen = false
+        },
+        chooseVoice(voice) {
+            this.selectVoice(voice)
+            this.closeVoiceList()
+        },
+        toggleSettings() {
+            this.settingsOpen = !this.settingsOpen
+        },
+        closeSettings() {
+            this.settingsOpen = false
         },
         toggleShortcutsModal() {
             this.showShortcuts = !this.showShortcuts

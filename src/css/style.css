@@ -303,60 +303,280 @@ input[type="range"]::-moz-range-thumb {
     color: var(--danger-text);
 }
 
-/* ── Focus-speak active toggle ── */
-.focus-speak-on {
-    background: #6366f1 !important;
-    border-color: #6366f1 !important;
-    color: #ffffff !important;
-}
-.focus-speak-on:hover {
-    background: #4f46e5 !important;
+/* ── Controls ── */
+:focus-visible {
+    outline: 2px solid var(--focus-border);
+    outline-offset: 2px;
 }
 
-/* ── Content queue mode toggle ── */
-.queue-mode-on {
-    background: #6366f1 !important;
-    border-color: #6366f1 !important;
-    color: #ffffff !important;
-}
-.queue-mode-on:hover {
-    background: #4f46e5 !important;
+.btn-primary,
+.btn-secondary,
+.btn-danger,
+.btn-ghost,
+.segmented-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.75rem 1.25rem;
+    border-radius: 0.75rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    transition: background-color .2s, color .2s, box-shadow .2s, transform .1s;
+    user-select: none;
 }
 
-.queue-badge {
-    position: absolute;
-    top: -5px;
-    right: -5px;
-    min-width: 17px;
-    height: 17px;
-    padding: 0 4px;
-    border-radius: 9999px;
-    background: var(--danger-text);
+.btn-primary:active,
+.btn-secondary:active,
+.btn-danger:active,
+.btn-ghost:active,
+.segmented-btn:active {
+    transform: scale(.97);
+}
+
+.btn-primary {
     color: #ffffff;
-    font-size: 10px;
+    background: linear-gradient(135deg, var(--play-from), var(--play-to));
+    box-shadow: var(--shadow-btn);
+}
+.btn-primary:hover {
+    background: linear-gradient(135deg, var(--play-hover-from), var(--play-hover-to));
+    box-shadow: var(--shadow-btn-hover);
+}
+
+.btn-secondary {
+    color: var(--text-label);
+    background: var(--surface-raised);
+    border: 1px solid var(--border-light);
+}
+.btn-secondary:hover {
+    background: var(--border-light);
+}
+
+.btn-danger {
+    color: var(--danger-text);
+    background: var(--danger-bg);
+    border: 1px solid var(--danger-border);
+}
+.btn-danger:hover {
+    background: var(--danger-hover);
+}
+
+.btn-ghost {
+    padding: 0.5rem 0.875rem;
+    color: var(--text-label);
+    background: var(--surface);
+    border: 1px solid var(--border-light);
+}
+.btn-ghost:hover {
+    background: var(--chip-hover);
+}
+.btn-ghost.icon-only {
+    padding: 0.5rem;
+    min-width: 44px;
+}
+.btn-ghost.btn-toggle-on,
+.btn-ghost.btn-toggle-on:hover {
+    color: var(--primary);
+    background: var(--primary-soft);
+    border-color: var(--primary-border);
+}
+
+.voice-picker {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 48px;
+    padding: 0.75rem 1rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--border-light);
+    background: var(--surface-input);
+    color: var(--text-body);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: left;
+    transition: background-color .2s, border-color .2s;
+}
+.voice-picker:hover {
+    background: var(--chip-hover);
+}
+
+.voice-option {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.75rem;
+    border: 1px solid transparent;
+    color: var(--text-body);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: left;
+    transition: background-color .2s, border-color .2s;
+}
+.voice-option:hover {
+    background: var(--chip-hover);
+}
+.voice-option[aria-pressed="true"] {
+    color: var(--primary);
+    background: var(--primary-soft);
+    border-color: var(--primary-border);
+}
+
+.settings-popover {
+    width: min(28rem, calc(100vw - 2rem));
+}
+.settings-popover hr {
+    border-top: 1px solid var(--border-light);
+}
+
+/* ── Mode selector (segmented control) ── */
+.segmented {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border-radius: 0.75rem;
+    background: var(--surface-raised);
+    border: 1px solid var(--border-light);
+}
+
+.segmented-btn {
+    min-height: 40px;
+    padding: 0.5rem 0.75rem;
+    color: var(--text-muted);
+    background: transparent;
+}
+.segmented-btn:hover {
+    color: var(--text-label);
+    background: var(--chip-hover);
+}
+.segmented-btn[aria-pressed="true"] {
+    color: #ffffff;
+    background: linear-gradient(135deg, var(--play-from), var(--play-to));
+    box-shadow: var(--shadow-btn);
+}
+
+.count-badge {
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding: 0 0.375rem;
+    border-radius: 999px;
+    font-size: 0.6875rem;
     font-weight: 800;
-    line-height: 17px;
+    line-height: 1.25rem;
     text-align: center;
+    color: var(--primary);
+    background: var(--primary-soft);
+}
+.segmented-btn[aria-pressed="true"] .count-badge {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.25);
+}
+
+/* ── Playback status ── */
+.status-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    flex-shrink: 0;
+    background: var(--icon-muted);
+}
+.status-dot.status-active {
+    background: #10b981;
+    animation: status-blink 1.2s ease-in-out infinite;
+}
+.status-dot.status-warning {
+    background: #f59e0b;
+}
+.status-dot.status-danger {
+    background: var(--danger-text);
+}
+
+@keyframes status-blink {
+    50% {
+        opacity: .35;
+    }
+}
+
+/* ── Settings: disclosure, switch and rows ── */
+.disclosure {
+    border: 1px solid var(--border-light);
+    border-radius: 0.75rem;
+    background: var(--surface-raised);
+}
+
+.disclosure > summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.75rem 1rem;
+    cursor: pointer;
+    list-style: none;
+    border-radius: 0.75rem;
+}
+.disclosure > summary::-webkit-details-marker {
+    display: none;
+}
+.disclosure[open] > summary {
+    border-bottom: 1px solid var(--border-light);
+    border-radius: 0.75rem 0.75rem 0 0;
+}
+
+.disclosure .chevron {
+    transition: transform .2s;
+}
+.disclosure[open] > summary .chevron {
+    transform: rotate(180deg);
+}
+
+.disclosure .disclosure {
+    background: var(--surface);
+}
+
+.setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.switch {
+    position: relative;
+    flex-shrink: 0;
+    width: 40px;
+    height: 22px;
+    border-radius: 999px;
+    background: var(--border-medium);
+    transition: background-color .2s;
+}
+.switch::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #ffffff;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-    pointer-events: none;
+    transition: transform .2s;
+}
+.switch[aria-checked="true"] {
+    background: var(--primary);
+}
+.switch[aria-checked="true"]::after {
+    transform: translateX(18px);
 }
 
 .queue-item-current {
     background: var(--primary-soft);
     border-color: var(--primary-border);
-}
-
-/* ── FAB help button ── */
-.fab-help {
-    background: linear-gradient(135deg, var(--play-from), var(--play-to));
-    box-shadow: 0 4px 16px rgba(79, 70, 229, 0.3);
-    transition: transform .2s, box-shadow .2s, background .2s;
-    border: none;
-    outline: none;
-}
-.fab-help:hover {
-    transform: scale(1.08);
-    box-shadow: 0 6px 24px rgba(79, 70, 229, 0.4);
 }
 
 /* ── Modal ── */
@@ -367,6 +587,7 @@ input[type="range"]::-moz-range-thumb {
 }
 .modal-card {
     max-height: 90vh;
+    overflow-x: hidden;
     overflow-y: auto;
 }
 
@@ -443,15 +664,15 @@ input[type="range"]::-moz-range-thumb {
 .compact .material-symbols-rounded { font-size: inherit; }
 .compact .material-symbols-rounded.text-lg { font-size: 1rem !important; }
 .compact .material-symbols-rounded.text-xl { font-size: 1.125rem !important; }
-.compact .fab-help {
-    bottom: 1rem;
-    right: 1rem;
-    width: 2.25rem;
-    height: 2.25rem;
-    font-size: 1rem;
-}
-.compact .fab-help .material-symbols-rounded.text-xl {
-    font-size: 1.125rem !important;
+.compact .btn-primary,
+.compact .btn-secondary,
+.compact .btn-danger,
+.compact .btn-ghost,
+.compact .segmented-btn,
+.compact .disclosure > summary {
+    min-height: 36px;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
 }
 
 @tailwind utilities;

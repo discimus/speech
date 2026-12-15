@@ -53,7 +53,7 @@ npm run preview  # serve o build de produção localmente
 
 ## Fila de conteúdo
 
-O botão de fila no canto superior direito liga o **modo fila** (persistido em `localStorage`).
+O botão de modo (**Ler agora** / **Adicionar à fila**, persistido em `localStorage`).
 Com ele ligado, "Falar Texto" e o botão de play adicionam o conteúdo ao final da fila em vez de
 interromper a leitura atual. Se nada estiver tocando, o item começa imediatamente.
 

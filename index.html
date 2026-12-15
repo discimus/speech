@@ -17,111 +17,199 @@
     <div id="app" class="m-auto max-w-2xl">
         <div class="container flex flex-col gap-3 p-3">
 
-            <!-- ── Header ── -->
-            <div class="flex items-center justify-between mb-1">
+            <header class="relative flex items-center justify-between gap-3">
                 <div class="flex items-center gap-2.5">
                     <div class="w-10 h-10 rounded-xl t-logo border flex items-center justify-center p-2 shadow-sm">
-                        <img src="assets/megaphone.png" class="w-full h-full object-contain" alt="Logo">
+                        <img src="assets/megaphone.png" class="w-full h-full object-contain" alt="">
                     </div>
                     <div class="leading-tight">
-                        <p class="text-lg font-extrabold t-text-heading tracking-tight">Speech AI</p>
+                        <h1 class="text-lg font-extrabold t-text-heading tracking-tight">Speech AI</h1>
                         <p class="text-[10px] font-semibold t-text-muted uppercase tracking-widest">Sintetizador de Voz</p>
                     </div>
                 </div>
-                <div class="flex items-center gap-1.5">
-                <button @click="toggleTheme"
-                    class="p-2 rounded-xl t-bg-surface t-text-label border t-border-light shadow-sm transition-colors duration-200 flex items-center justify-center"
-                    style="--hover-bg: #e2e8f0"
-                    :style="theme === 'dark' ? {'--hover-bg': '#334155'} : {}"
-                    @mouseenter="e => e.target.style.background = 'var(--hover-bg)'"
-                    @mouseleave="e => e.target.style.background = ''"
-                    :title="theme === 'light' ? 'Ativar Modo Escuro' : 'Ativar Modo Claro'">
-                    <span class="material-symbols-rounded text-xl select-none">{{ theme === 'light' ? 'dark_mode' : 'light_mode' }}</span>
-                </button>
-                <button @click="toggleCompact"
-                    class="p-2 rounded-xl t-bg-surface t-text-label border t-border-light shadow-sm transition-colors duration-200 flex items-center justify-center"
-                    style="--hover-bg: #e2e8f0"
-                    :style="theme === 'dark' ? {'--hover-bg': '#334155'} : {}"
-                    @mouseenter="e => e.target.style.background = 'var(--hover-bg)'"
-                    @mouseleave="e => e.target.style.background = ''"
-                    :title="compact ? 'Modo Normal' : 'Modo Compacto'">
-                    <span class="material-symbols-rounded text-xl select-none">{{ compact ? 'unfold_more' : 'unfold_less' }}</span>
-                </button>
-                <button @click="toggleQueueMode"
-                    class="relative p-2 rounded-xl border shadow-sm transition-colors duration-200 flex items-center justify-center"
-                    :class="queueMode ? 'queue-mode-on' : 't-bg-surface t-text-label t-border-light'"
-                    :style="queueMode ? {} : (theme === 'dark' ? {'--hover-bg': '#334155'} : {'--hover-bg': '#e2e8f0'})"
-                    @mouseenter="e => { if (!queueMode) e.currentTarget.style.background = 'var(--hover-bg)' }"
-                    @mouseleave="e => { if (!queueMode) e.currentTarget.style.background = '' }"
-                    :aria-pressed="queueMode ? 'true' : 'false'"
-                    :aria-label="(queueMode ? 'Modo fila: ligado' : 'Modo fila: desligado') + (queueActiveCount > 0 ? ', ' + queueActiveCount + ' item(ns) na fila' : '')"
-                    :title="queueMode ? 'Modo fila: LIGADO — novos textos entram na fila' : 'Modo fila: DESLIGADO'">
-                    <span class="material-symbols-rounded text-xl select-none">{{ queueMode ? 'queue_music' : 'playlist_add' }}</span>
-                    <span v-if="queueActiveCount > 0"
-                        class="queue-badge select-none"
-                        aria-hidden="true">{{ queueActiveCount }}</span>
-                </button>
-                <button @click="toggleFocusSpeak"
-                    class="p-2 rounded-xl border shadow-sm transition-colors duration-200 flex items-center justify-center"
-                    :class="focusSpeak ? 'focus-speak-on' : 't-bg-surface t-text-label t-border-light'"
-                    :style="focusSpeak ? {} : (theme === 'dark' ? {'--hover-bg': '#334155'} : {'--hover-bg': '#e2e8f0'})"
-                    @mouseenter="e => { if (!focusSpeak) e.target.style.background = 'var(--hover-bg)' }"
-                    @mouseleave="e => { if (!focusSpeak) e.target.style.background = '' }"
-                    :title="focusSpeak ? 'Auto-falar ao focar: LIGADO' : 'Auto-falar ao focar: DESLIGADO'">
-                    <span class="material-symbols-rounded text-xl select-none" v-if="focusSpeak">hearing</span>
-                    <span class="material-symbols-rounded text-xl select-none" v-else>hearing_disabled</span>
-                </button>
-                </div>
-            </div>
-
-            <!-- ══ Card ══ -->
-            <div class="t-bg-surface rounded-2xl border t-border-light t-shadow-card p-5 flex flex-col gap-4 transition-colors duration-200">
-
-                <!-- 1️⃣ textarea -->
-                <label class="w-full text-sm font-semibold t-text-label flex items-center gap-1.5">
-                    <span class="material-symbols-rounded t-icon-accent text-lg">edit_note</span>
-                    <span>{{ queueMode ? 'Cole o conteúdo abaixo e adicione à fila:' : 'Cole o conteúdo abaixo ou clique em "Falar Texto":' }}</span>
-                </label>
-                <textarea class="p-3.5 rounded-xl border t-border-light t-bg-input t-text-body t-placeholder t-focus-ring outline-none transition-all duration-200 text-sm font-medium resize-y leading-relaxed shadow-inner"
-                    v-model="speechContent" cols="30" rows="8"
-                    placeholder="Escreva algo ou clique em &quot;Falar Texto&quot; para colar automaticamente da área de transferência..."></textarea>
-
-                <!-- 2️⃣ buttons -->
-                <div class="flex flex-row gap-3">
-                    <button @click="speech"
-                        style="background: linear-gradient(135deg, var(--play-from), var(--play-to));"
-                        class="inline-flex items-center justify-center gap-2 grow px-5 py-3 text-sm font-bold text-white rounded-xl t-shadow-btn t-shadow-btn-hover transition-all duration-200 active:scale-[.97]"
-                        @mouseenter="e => { e.target.style.background = `linear-gradient(135deg, var(--play-hover-from), var(--play-hover-to))` }"
-                        @mouseleave="e => { e.target.style.background = `linear-gradient(135deg, var(--play-from), var(--play-to))` }">
-                        <span class="material-symbols-rounded text-lg">{{ primaryActionIcon }}</span>
-                        <span>{{ primaryActionLabel }}</span>
+                <div class="flex items-center gap-2">
+                    <button type="button" @click="toggleFocusSpeak" class="btn-ghost icon-only"
+                        :class="focusSpeak ? 'btn-toggle-on' : ''"
+                        :aria-pressed="focusSpeak ? 'true' : 'false'"
+                        aria-label="Ler ao focar a janela"
+                        :title="focusSpeak ? 'Ler ao focar a janela: ligado (F2)' : 'Ler ao focar a janela: desligado (F2)'">
+                        <span class="material-symbols-rounded text-xl">{{ focusSpeak ? 'hearing' : 'hearing_disabled' }}</span>
                     </button>
-                    <button @click="speakContentOnly"
-                        class="inline-flex items-center justify-center gap-1 px-3 py-3 text-sm font-bold rounded-xl transition-colors duration-200 active:scale-[.97]"
-                        style="background: var(--surface-raised); color: var(--text-label); border: 1px solid var(--border-light);"
-                        @mouseenter="e => e.currentTarget.style.background = 'var(--border-light)'"
-                        @mouseleave="e => e.currentTarget.style.background = 'var(--surface-raised)'"
-                        :title="queueMode ? 'Adicionar o conteúdo à fila' : 'Ouvir conteúdo da caixa de texto'"
-                        :aria-label="queueMode ? 'Adicionar o conteúdo à fila' : 'Ouvir conteúdo da caixa de texto'">
-                        <span class="material-symbols-rounded text-lg">{{ queueMode ? 'playlist_add' : 'play_arrow' }}</span>
+                    <button type="button" @click="toggleTheme" class="btn-ghost icon-only"
+                        :aria-label="theme === 'light' ? 'Ativar modo escuro' : 'Ativar modo claro'"
+                        :title="theme === 'light' ? 'Ativar modo escuro' : 'Ativar modo claro'">
+                        <span class="material-symbols-rounded text-xl">{{ theme === 'light' ? 'dark_mode' : 'light_mode' }}</span>
                     </button>
-                    <button @click="stop"
-                        class="inline-flex items-center justify-center gap-1.5 px-5 py-3 text-sm font-bold t-danger t-danger-hover rounded-xl transition-colors duration-200 active:scale-[.97]"
-                        :title="queueRemainingCount > 1 ? 'Interromper a leitura e limpar a fila' : 'Interromper a leitura'">
-                        <span class="material-symbols-rounded text-lg">stop</span>
-                        <span>{{ queueRemainingCount > 1 ? 'Parar tudo' : 'Parar' }}</span>
+                    <button type="button" @click="toggleShortcutsModal" class="btn-ghost icon-only" aria-haspopup="dialog"
+                        aria-label="Atalhos do teclado" title="Atalhos do teclado (F2)">
+                        <span class="material-symbols-rounded text-xl">keyboard</span>
+                    </button>
+                    <button type="button" @click="toggleSettings" class="btn-ghost icon-only"
+                        :class="settingsOpen ? 'btn-toggle-on' : ''"
+                        aria-label="Configurações" aria-controls="settings-panel"
+                        :aria-expanded="settingsOpen ? 'true' : 'false'"
+                        title="Configurações">
+                        <span class="material-symbols-rounded text-xl">settings</span>
                     </button>
                 </div>
 
-                <!-- Queue feedback (always mounted so screen readers announce updates) -->
-                <div role="status" aria-live="polite"
-                    :class="queueFeedback ? 'text-xs font-semibold flex items-center gap-1.5 -mt-1' : 'sr-only'">
-                    <template v-if="queueFeedback">
-                        <span class="material-symbols-rounded text-base select-none"
-                            :class="queueFeedback.kind === 'success' ? 'text-emerald-500' : (queueFeedback.kind === 'warning' ? 'text-amber-500' : 't-icon-muted')">{{ queueFeedback.kind === 'warning' ? 'info' : 'check_circle' }}</span>
-                        <span :class="queueFeedback.kind === 'warning' ? 'text-amber-500' : (queueFeedback.kind === 'success' ? 'text-emerald-500' : 't-text-muted')">{{ queueFeedback.message }}</span>
-                    </template>
-                </div>
+                <!-- ── Settings popover ── -->
+                <template v-if="settingsOpen">
+                    <div class="fixed inset-0 z-30" @click="closeSettings" aria-hidden="true"></div>
+                    <div id="settings-panel" role="region" aria-label="Configurações"
+                        class="settings-popover absolute right-0 top-full mt-2 z-40 max-h-[75vh] overflow-y-auto t-bg-surface border t-border-light rounded-2xl t-shadow-card flex flex-col gap-4 p-4">
+
+                        <div class="setting-row">
+                            <div class="flex flex-col gap-0.5 min-w-0">
+                                <span id="compact-label" class="text-sm font-semibold t-text-label">Modo compacto</span>
+                                <span class="text-xs t-text-muted font-medium">Reduz espaçamentos e tamanhos dos controles.</span>
+                            </div>
+                            <button type="button" role="switch" class="switch" aria-labelledby="compact-label"
+                                :aria-checked="compact ? 'true' : 'false'" @click="toggleCompact"></button>
+                        </div>
+
+                        <hr class="t-border-light">
+
+                        <details class="disclosure">
+                            <summary>
+                                <span class="material-symbols-rounded t-icon-accent text-lg">headphones</span>
+                                <span class="text-sm font-semibold t-text-label grow">Dispositivo de saída</span>
+                                <span class="text-xs t-text-muted font-semibold truncate max-w-[9rem]">{{ outputTarget ? (outputTarget.label || 'Dispositivo salvo') : 'Qualquer saída' }}</span>
+                                <span class="material-symbols-rounded text-lg t-icon-muted chevron">expand_more</span>
+                            </summary>
+                            <div class="flex flex-col gap-3 p-4">
+                                <p class="text-xs t-text-muted font-medium leading-relaxed">
+                                    O navegador não permite escolher onde a voz toca. O app aguarda o dispositivo escolhido
+                                    ser a saída padrão do sistema antes de falar.
+                                </p>
+
+                                <template v-if="outputInfo.supported">
+                                    <label for="output-device" class="text-xs font-semibold t-text-label">Aguardar dispositivo (opcional)</label>
+                                    <div class="relative flex items-center">
+                                        <span class="material-symbols-rounded absolute left-4 t-icon-muted pointer-events-none text-lg">speaker</span>
+                                        <select class="w-full pl-11 pr-10 py-3 t-bg-input border t-border-light rounded-xl t-text-body text-sm font-semibold t-focus-ring outline-none appearance-none transition-all duration-200 cursor-pointer hover:brightness-95"
+                                            v-model="selectedOutputId" name="output-device" id="output-device">
+                                            <option value="">Qualquer saída (padrão do sistema)</option>
+                                            <option v-if="outputTarget && !outputInfo.targetMatchId" value="__missing__" disabled>
+                                                {{ outputTarget.label || 'Dispositivo salvo' }} (indisponível)
+                                            </option>
+                                            <option v-for="o in outputInfo.outputs" :value="o.deviceId" :key="o.deviceId">
+                                                {{ o.label || 'Dispositivo sem nome' }}{{ o.isDefault ? ' (padrão)' : '' }}
+                                            </option>
+                                        </select>
+                                        <span class="material-symbols-rounded absolute right-4 t-icon-muted pointer-events-none text-lg">expand_more</span>
+                                    </div>
+
+                                    <button type="button" v-if="outputInfo.permission !== 'granted'" @click="enableOutputAccess"
+                                        class="self-start btn-secondary text-xs !min-h-0 !py-2 !px-3">
+                                        <span class="material-symbols-rounded text-base">lock_open</span>
+                                        <span>Liberar acesso para identificar dispositivos</span>
+                                    </button>
+                                    <p v-if="outputInfo.permission === 'denied'" class="text-xs t-text-muted font-medium">
+                                        Acesso negado. Sem ele o app só confirma que a saída está pronta, sem identificar o dispositivo.
+                                        Para liberar, altere a permissão do microfone nas configurações do site.
+                                    </p>
+                                    <p v-if="outputStatusText" class="text-xs t-text-label font-semibold">{{ outputStatusText }}</p>
+                                </template>
+                                <p v-else class="text-xs t-text-muted font-medium">
+                                    A seleção de dispositivo não está disponível neste navegador ou contexto (exige HTTPS).
+                                    A verificação básica de saída continua ativa.
+                                </p>
+
+                                <div class="grid grid-cols-2 gap-3">
+                                    <label class="flex flex-col gap-1 text-xs font-semibold t-text-label" for="output-wait">
+                                        <span>Tempo máximo de espera</span>
+                                        <select v-model.number="outputWaitSeconds" id="output-wait" name="output-wait"
+                                            class="w-full px-3 py-2 t-bg-input border t-border-light rounded-xl t-text-body text-sm font-semibold t-focus-ring outline-none cursor-pointer">
+                                            <option v-for="s in outputWaitOptions" :value="s" :key="s">{{ formatOutputWait(s) }}</option>
+                                        </select>
+                                    </label>
+                                    <label class="flex flex-col gap-1 text-xs font-semibold t-text-label" for="output-policy">
+                                        <span>Ao esgotar o tempo</span>
+                                        <select v-model="outputPolicy" id="output-policy" name="output-policy"
+                                            class="w-full px-3 py-2 t-bg-input border t-border-light rounded-xl t-text-body text-sm font-semibold t-focus-ring outline-none cursor-pointer">
+                                            <option value="notify">Perguntar o que fazer</option>
+                                            <option value="default">Tocar na saída padrão</option>
+                                            <option value="cancel">Cancelar</option>
+                                        </select>
+                                    </label>
+                                </div>
+                            </div>
+                        </details>
+                    </div>
+                </template>
+            </header>
+
+            <main class="t-bg-surface rounded-2xl border t-border-light t-shadow-card p-5 flex flex-col gap-5 transition-colors duration-200">
+
+                <section class="flex flex-col gap-2">
+                    <label for="speech-text" class="text-sm font-semibold t-text-label flex items-center gap-1.5">
+                        <span class="material-symbols-rounded t-icon-accent text-lg">edit_note</span>
+                        <span>Texto</span>
+                    </label>
+                    <textarea id="speech-text" v-model="speechContent" rows="6"
+                        class="p-3.5 rounded-xl border t-border-light t-bg-input t-text-body t-placeholder t-focus-ring outline-none transition-all duration-200 text-sm font-medium resize-y leading-relaxed shadow-inner"
+                        placeholder="Digite ou cole um texto. Use Colar para ler o que está na área de transferência."></textarea>
+                </section>
+
+                <section class="flex flex-col gap-2">
+                    <span id="mode-label" class="text-sm font-semibold t-text-label">Ao iniciar a leitura</span>
+                    <div class="segmented" role="group" aria-labelledby="mode-label">
+                        <button type="button" class="segmented-btn" :aria-pressed="queueMode ? 'false' : 'true'" @click="setQueueMode(false)">
+                            <span class="material-symbols-rounded text-lg">volume_up</span>
+                            <span>Ler agora</span>
+                        </button>
+                        <button type="button" class="segmented-btn" :aria-pressed="queueMode ? 'true' : 'false'" @click="setQueueMode(true)">
+                            <span class="material-symbols-rounded text-lg">playlist_add</span>
+                            <span>Adicionar à fila</span>
+                            <span v-if="queueRemainingCount > 0" class="count-badge">{{ queueRemainingCount }}</span>
+                        </button>
+                    </div>
+                    <p class="text-xs t-text-muted font-medium">
+                        {{ queueMode ? 'O texto entra no fim da fila e é lido na sua vez.' : 'O texto interrompe a leitura atual e limpa a fila.' }}
+                    </p>
+                </section>
+
+                <section class="flex flex-col gap-2">
+                    <div class="flex flex-col sm:flex-row gap-2.5">
+                        <button type="button" @click="speech" class="btn-primary grow">
+                            <span class="material-symbols-rounded text-lg">{{ primaryActionIcon }}</span>
+                            <span>{{ primaryActionLabel }}</span>
+                        </button>
+                        <div class="flex gap-2.5">
+                            <button type="button" @click="speakContentOnly" class="btn-secondary grow"
+                                :title="queueMode ? 'Adicionar o texto digitado à fila' : 'Ler o texto digitado'">
+                                <span class="material-symbols-rounded text-lg">{{ queueMode ? 'playlist_add' : 'play_arrow' }}</span>
+                                <span>{{ queueMode ? 'Adicionar texto' : 'Ler texto' }}</span>
+                            </button>
+                            <button type="button" @click="stop" class="btn-danger"
+                                :title="queueRemainingCount > 1 ? 'Interromper a leitura e limpar a fila' : 'Interromper a leitura'">
+                                <span class="material-symbols-rounded text-lg">stop</span>
+                                <span>{{ queueRemainingCount > 1 ? 'Parar tudo' : 'Parar' }}</span>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-3 text-xs font-semibold">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span :class="'status-dot status-' + playbackStatus.tone" aria-hidden="true"></span>
+                            <span class="t-text-label" aria-live="polite">{{ playbackStatus.text }}</span>
+                        </div>
+                        <span v-if="queueRemainingCount > 0" class="t-text-muted whitespace-nowrap">{{ queueRemainingCount }} na fila</span>
+                    </div>
+
+                    <!-- Queue feedback (always mounted so screen readers announce updates) -->
+                    <div role="status" aria-live="polite"
+                        :class="queueFeedback ? 'text-xs font-semibold flex items-center gap-1.5' : 'sr-only'">
+                        <template v-if="queueFeedback">
+                            <span class="material-symbols-rounded text-base select-none"
+                                :class="queueFeedback.kind === 'success' ? 'text-emerald-500' : (queueFeedback.kind === 'warning' ? 'text-amber-500' : 't-icon-muted')">{{ queueFeedback.kind === 'warning' ? 'info' : 'check_circle' }}</span>
+                            <span :class="queueFeedback.kind === 'warning' ? 'text-amber-500' : (queueFeedback.kind === 'success' ? 'text-emerald-500' : 't-text-muted')">{{ queueFeedback.message }}</span>
+                        </template>
+                    </div>
+                </section>
 
                 <!-- Content queue -->
                 <div v-if="queueItems.length > 0"
@@ -174,173 +262,158 @@
                     </ol>
                 </div>
 
-                <!-- 3️⃣ voice selector -->
-                <div class="flex items-center gap-2">
-                    <label class="mt-1 w-full text-sm font-semibold t-text-label flex items-center gap-1.5">
-                        <span class="material-symbols-rounded t-icon-accent text-lg">record_voice_over</span>
-                        <span>Selecione uma voz / idioma:</span>
-                    </label>
-                    <button @click="voice ? toggleFavoriteVoice(voice.name) : null"
-                        class="p-1.5 mt-1 rounded-lg transition-colors duration-150 flex items-center justify-center shrink-0"
-                        :class="voice && isFavoriteVoice(voice.name) ? 'text-amber-500 hover:text-amber-600' : 't-text-muted hover:text-amber-500'"
-                        :title="voice && isFavoriteVoice(voice.name) ? 'Remover dos favoritos' : 'Favoritar voz'">
-                        <span class="material-symbols-rounded text-base select-none">{{ voice && isFavoriteVoice(voice.name) ? 'star' : 'star_outline' }}</span>
-                    </button>
-                </div>
-
-                <!-- favorited voice quick-select buttons -->
-                <div v-if="getFavoritedVoices().length > 0" class="flex flex-row flex-wrap gap-1.5">
-                    <button v-for="v in getFavoritedVoices()" :key="'fav-' + v.name" @click="selectVoice(v)"
-                        class="h-7 px-2.5 select-none rounded-full border text-xs font-semibold inline-flex items-center gap-1 transition-all duration-200 active:scale-95"
-                        :class="voice && voice.name === v.name
-                            ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white border-transparent shadow-sm'
-                            : 't-chip t-chip-hover'">
-                        <span class="text-amber-400 text-xs">&#9733;</span>
-                        <span v-if="getFlagByLang(v.lang)" class="text-xs">{{ getFlagByLang(v.lang) }}</span>
-                        <span>{{ v.name }}</span>
-                    </button>
-                </div>
-
-                <div class="flex flex-col gap-3">
-                    <div class="relative flex items-center">
-                        <span class="material-symbols-rounded absolute left-4 t-icon-muted pointer-events-none text-lg">face</span>
-                        <select class="w-full pl-11 pr-10 py-3 t-bg-input border t-border-light rounded-xl t-text-body text-sm font-semibold t-focus-ring outline-none appearance-none transition-all duration-200 cursor-pointer hover:brightness-95"
-                            v-model="voice" :key="voices.length" name="select-voice" id="select-voice">
-                            <option v-for="v in voices" :value="v" :key="v.name">
-                                {{ isFavoriteVoice(v.name) ? '\u2605 ' : '' }}<template v-if="getFlagByLang(v.lang)">{{ getFlagByLang(v.lang) }} &ensp; </template>{{ v.name }}
-                            </option>
-                        </select>
-                        <span class="material-symbols-rounded absolute right-4 t-icon-muted pointer-events-none text-lg">expand_more</span>
-                    </div>
-                </div>
-
-                <!-- 4️⃣ speed -->
-                <label for="output-device" class="mt-1 w-full text-sm font-semibold t-text-label flex items-center gap-1.5">
-                    <span class="material-symbols-rounded t-icon-accent text-lg">headphones</span>
-                    <span>Aguardar dispositivo de saída (opcional):</span>
-                </label>
-                <div class="flex flex-col gap-3 p-4 t-bg-raised border t-border-light rounded-xl">
-                    <p class="text-xs t-text-muted font-medium leading-relaxed">
-                        O navegador não permite escolher onde a voz toca. O app aguarda o dispositivo escolhido
-                        ser a saída padrão do sistema antes de falar.
-                    </p>
-
-                    <template v-if="outputInfo.supported">
-                        <div class="relative flex items-center">
-                            <span class="material-symbols-rounded absolute left-4 t-icon-muted pointer-events-none text-lg">speaker</span>
-                            <select class="w-full pl-11 pr-10 py-3 t-bg-input border t-border-light rounded-xl t-text-body text-sm font-semibold t-focus-ring outline-none appearance-none transition-all duration-200 cursor-pointer hover:brightness-95"
-                                v-model="selectedOutputId" name="output-device" id="output-device">
-                                <option value="">Qualquer saída (padrão do sistema)</option>
-                                <option v-if="outputTarget && !outputInfo.targetMatchId" value="__missing__" disabled>
-                                    {{ outputTarget.label || 'Dispositivo salvo' }} (indisponível)
-                                </option>
-                                <option v-for="o in outputInfo.outputs" :value="o.deviceId" :key="o.deviceId">
-                                    {{ o.label || 'Dispositivo sem nome' }}{{ o.isDefault ? ' (padrão)' : '' }}
-                                </option>
-                            </select>
-                            <span class="material-symbols-rounded absolute right-4 t-icon-muted pointer-events-none text-lg">expand_more</span>
-                        </div>
-
-                        <button v-if="outputInfo.permission !== 'granted'" @click="enableOutputAccess"
-                            class="self-start inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl border t-chip t-chip-hover transition-colors duration-200 active:scale-[.97]">
-                            <span class="material-symbols-rounded text-base">lock_open</span>
-                            <span>Liberar acesso para identificar dispositivos</span>
+                <section class="flex flex-col gap-3">
+                    <div class="flex items-center gap-2">
+                        <span id="voice-label" class="w-full text-sm font-semibold t-text-label flex items-center gap-1.5">
+                            <span class="material-symbols-rounded t-icon-accent text-lg">record_voice_over</span>
+                            <span>Voz</span>
+                        </span>
+                        <button type="button" @click="voice ? toggleFavoriteVoice(voice.name) : null"
+                            class="p-1.5 rounded-lg transition-colors duration-150 flex items-center justify-center shrink-0"
+                            :class="voice && isFavoriteVoice(voice.name) ? 'text-amber-500 hover:text-amber-600' : 't-text-muted hover:text-amber-500'"
+                            :aria-label="voice && isFavoriteVoice(voice.name) ? 'Remover voz dos favoritos' : 'Favoritar voz'"
+                            :title="voice && isFavoriteVoice(voice.name) ? 'Remover dos favoritos' : 'Favoritar voz'">
+                            <span class="material-symbols-rounded text-base select-none">{{ voice && isFavoriteVoice(voice.name) ? 'star' : 'star_outline' }}</span>
                         </button>
-                        <p v-if="outputInfo.permission === 'denied'" class="text-xs t-text-muted font-medium">
-                            Acesso negado. Sem ele o app só confirma que a saída está pronta, sem identificar o dispositivo.
-                            Para liberar, altere a permissão do microfone nas configurações do site.
-                        </p>
-                        <p v-if="outputStatusText" class="text-xs t-text-label font-semibold">{{ outputStatusText }}</p>
-                    </template>
-                    <p v-else class="text-xs t-text-muted font-medium">
-                        A seleção de dispositivo não está disponível neste navegador ou contexto (exige HTTPS).
-                        A verificação básica de saída continua ativa.
-                    </p>
-
-                    <div class="grid grid-cols-2 gap-3">
-                        <label class="flex flex-col gap-1 text-xs font-semibold t-text-label" for="output-wait">
-                            <span>Tempo máximo de espera</span>
-                            <select v-model.number="outputWaitSeconds" id="output-wait" name="output-wait"
-                                class="w-full px-3 py-2 t-bg-input border t-border-light rounded-xl t-text-body text-sm font-semibold t-focus-ring outline-none cursor-pointer">
-                                <option v-for="s in outputWaitOptions" :value="s" :key="s">{{ formatOutputWait(s) }}</option>
-                            </select>
-                        </label>
-                        <label class="flex flex-col gap-1 text-xs font-semibold t-text-label" for="output-policy">
-                            <span>Ao esgotar o tempo</span>
-                            <select v-model="outputPolicy" id="output-policy" name="output-policy"
-                                class="w-full px-3 py-2 t-bg-input border t-border-light rounded-xl t-text-body text-sm font-semibold t-focus-ring outline-none cursor-pointer">
-                                <option value="notify">Perguntar o que fazer</option>
-                                <option value="default">Tocar na saída padrão</option>
-                                <option value="cancel">Cancelar</option>
-                            </select>
-                        </label>
                     </div>
-                </div>
 
-                <label class="mt-1 w-full text-sm font-semibold t-text-label flex items-center gap-1.5">
-                    <span class="material-symbols-rounded t-icon-accent text-lg">speed</span>
-                    <span>Selecione a velocidade da fala:</span>
-                </label>
-                <div class="flex flex-col gap-3">
-                    <div class="flex flex-col gap-3 p-4 t-bg-raised border t-border-light rounded-xl">
+                    <button type="button" @click="openVoiceList" class="voice-picker" aria-haspopup="dialog"
+                        aria-labelledby="voice-label voice-name"
+                        title="Escolher a voz de leitura">
+                        <span class="flex items-center gap-2 min-w-0">
+                            <span v-if="voice && getFlagByLang(voice.lang)" class="text-sm">{{ getFlagByLang(voice.lang) }}</span>
+                            <span id="voice-name" class="truncate">{{ voice ? voice.name : 'Nenhuma voz selecionada' }}</span>
+                        </span>
+                        <span class="flex items-center gap-1 text-xs t-text-muted whitespace-nowrap">
+                            {{ voices.length }} vozes
+                            <span class="material-symbols-rounded text-lg">unfold_more</span>
+                        </span>
+                    </button>
+
+                    <button type="button" @click="openLanguageList" class="voice-picker" aria-haspopup="dialog"
+                        title="Escolher os idiomas das vozes">
+                        <span class="flex items-center gap-2 min-w-0">
+                            <span class="material-symbols-rounded t-icon-accent text-lg">translate</span>
+                            <span class="truncate">Idiomas das vozes</span>
+                        </span>
+                        <span class="flex items-center gap-1 text-xs t-text-muted whitespace-nowrap">
+                            {{ selectedVoiceTags.length }} selecionado(s)
+                            <span class="material-symbols-rounded text-lg">unfold_more</span>
+                        </span>
+                    </button>
+
+                    <div class="flex flex-col gap-2">
+                        <div class="flex items-center justify-between">
+                            <label for="speed" class="text-sm font-semibold t-text-label flex items-center gap-1.5">
+                                <span class="material-symbols-rounded t-icon-accent text-lg">speed</span>
+                                <span>Velocidade</span>
+                            </label>
+                            <output for="speed" class="text-sm font-extrabold t-icon-accent">{{ speed }}x</output>
+                        </div>
                         <input type="range" min="0.5" max="2" step="0.1" v-model="speed" name="speed" id="speed" class="cursor-pointer">
-                        <div class="flex flex-row flex-wrap justify-between items-center gap-3 text-xs t-text-muted font-semibold px-0.5">
-                            <span class="whitespace-nowrap flex items-center gap-1">
-                                Velocidade:
-                                <b class="t-icon-accent text-sm font-extrabold">{{ speed }}x</b>
-                            </span>
-                            <span class="flex items-center gap-2">
-                                <span v-if="statusMessage === 'On'" class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-                                <b v-if="statusMessage === 'On'" class="text-emerald-600 uppercase tracking-wide">Reproduzindo</b>
-                                <b v-else-if="playbackState === 'probing'" class="t-text-muted uppercase tracking-wide">Verificando saída</b>
-                                <b v-else-if="playbackState === 'waiting'" class="t-status-waiting uppercase tracking-wide">Aguardando dispositivo</b>
-                                <b v-else-if="playbackState === 'blocked'" class="t-status-blocked uppercase tracking-wide">Bloqueado</b>
-                                <b v-else class="t-text-muted uppercase tracking-wide">Aguardando</b>
-                            </span>
-                        </div>
                     </div>
-                </div>
+                </section>
 
-                <!-- 5️⃣ language chips -->
-                <label class="w-full text-sm font-semibold t-text-label flex items-center gap-1.5">
-                    <span class="material-symbols-rounded t-icon-accent text-lg">translate</span>
-                    <span>Idiomas disponíveis (padrão: en-US e pt-BR) — escolha um ou vários:</span>
-                </label>
-                <div class="p-2 rounded-xl t-bg-raised border t-border-light max-h-52 overflow-y-auto" style="display: table; border-collapse: separate; border-spacing: 0 4px;">
-                    <div v-for="group in getGroupedVoiceTags()" :key="group.name"
-                        style="display: table-row;">
-                        <span class="text-[9px] font-extrabold uppercase tracking-wider t-text-muted text-right align-top pt-1 px-1.5" style="display: table-cell; white-space: nowrap;">{{ group.name }}</span>
-                        <div class="flex flex-row flex-wrap gap-1" style="display: table-cell; padding: 2px 4px 2px 6px;">
-                        <button v-for="tag in group.tags" :key="tag" @click="handleTagVoiceClick(tag)"
-                            class="h-7 px-2.5 select-none rounded-full border text-[11px] font-bold inline-flex items-center gap-1 transition-all duration-200 active:scale-95 shrink-0"
-                            :class="selectedVoiceTags.includes(tag)
-                                ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white border-transparent shadow-sm'
-                                : 't-chip t-chip-hover'">
-                            <span v-if="getFlagByLang(tag)" class="text-xs">{{ getFlagByLang(tag) }}</span>
-                            <span>{{ tag }}</span>
-                            <span @click.stop="toggleFavoriteTag(tag)"
-                                class="cursor-pointer transition-colors duration-150"
-                                :class="isFavoriteTag(tag) ? 'text-amber-400' : 'opacity-40 hover:opacity-100'"
-                                :title="isFavoriteTag(tag) ? 'Remover dos favoritos' : 'Favoritar idioma'">
-                                <span class="material-symbols-rounded text-xs select-none">{{ isFavoriteTag(tag) ? 'star' : 'star_outline' }}</span>
-                            </span>
-                            <span v-if="selectedVoiceTags.includes(tag)" class="material-symbols-rounded text-xs">check</span>
-                        </button>
-                        </div>
-                    </div>
-                </div>
-
-            </div><!-- /card -->
+            </main>
         </div>
 
-        <!-- ── Floating help button ── -->
-        <button @click="toggleShortcutsModal"
-            class="fab-help fixed bottom-6 right-6 w-11 h-11 rounded-full flex items-center justify-center text-white font-extrabold text-lg shadow-lg cursor-pointer z-40 select-none transition-all duration-200 active:scale-90"
-            :title="showShortcuts ? 'Fechar atalhos' : 'Atalhos do teclado (F2)'"
-            aria-label="Atalhos do teclado">
-            <span v-if="!showShortcuts" class="select-none leading-none">?</span>
-            <span v-else class="material-symbols-rounded text-xl select-none leading-none">close</span>
-        </button>
+        <!-- ── Voice list modal ── -->
+        <Teleport to="body">
+            <Transition name="modal">
+                <div v-if="voiceListOpen" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
+                    @click.self="closeVoiceList">
+                    <div class="modal-card t-bg-surface rounded-2xl border t-border-light t-shadow-card w-full max-w-xl p-6 flex flex-col gap-4"
+                        role="dialog" aria-modal="true" aria-labelledby="voice-list-title"
+                        @click.stop>
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span class="material-symbols-rounded t-icon-accent text-2xl">record_voice_over</span>
+                                <h2 id="voice-list-title" class="text-lg font-extrabold t-text-heading">Escolher voz</h2>
+                            </div>
+                            <button type="button" @click="closeVoiceList" class="btn-ghost icon-only" aria-label="Fechar lista de vozes">
+                                <span class="material-symbols-rounded text-xl select-none">close</span>
+                            </button>
+                        </div>
+                        <p class="text-xs t-text-muted font-medium">
+                            Vozes dos idiomas selecionados. Favoritas aparecem primeiro.
+                        </p>
+                        <ul v-if="sortedVoices.length > 0" class="flex flex-col gap-1.5 max-h-[60vh] overflow-y-auto pr-1" aria-label="Vozes disponíveis">
+                            <li v-for="v in sortedVoices" :key="v.name" class="flex items-center gap-2 min-w-0">
+                                <button type="button" class="voice-option grow min-w-0" @click="chooseVoice(v)"
+                                    :aria-pressed="voice && voice.name === v.name ? 'true' : 'false'">
+                                    <span v-if="getFlagByLang(v.lang)" class="text-sm">{{ getFlagByLang(v.lang) }}</span>
+                                    <span class="truncate grow min-w-0">{{ v.name }}</span>
+                                    <span class="text-xs t-text-muted whitespace-nowrap">{{ v.lang }}</span>
+                                    <span v-if="voice && voice.name === v.name" class="material-symbols-rounded text-lg">check</span>
+                                </button>
+                                <button type="button" @click="toggleFavoriteVoice(v.name)"
+                                    class="p-1.5 rounded-lg transition-colors duration-150 shrink-0"
+                                    :class="isFavoriteVoice(v.name) ? 'text-amber-500' : 't-text-muted hover:text-amber-500'"
+                                    :aria-label="(isFavoriteVoice(v.name) ? 'Remover dos favoritos: ' : 'Favoritar: ') + v.name"
+                                    :title="isFavoriteVoice(v.name) ? 'Remover dos favoritos' : 'Favoritar voz'">
+                                    <span class="material-symbols-rounded text-lg select-none">{{ isFavoriteVoice(v.name) ? 'star' : 'star_outline' }}</span>
+                                </button>
+                            </li>
+                        </ul>
+                        <p v-else class="text-sm t-text-muted font-medium">
+                            Nenhuma voz disponível. Escolha ao menos um idioma em "Idiomas das vozes".
+                        </p>
+                    </div>
+                </div>
+            </Transition>
+        </Teleport>
+
+        <!-- ── Language list modal ── -->
+        <Teleport to="body">
+            <Transition name="modal">
+                <div v-if="languageListOpen" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
+                    @click.self="closeLanguageList">
+                    <div class="modal-card t-bg-surface rounded-2xl border t-border-light t-shadow-card w-full max-w-lg p-6 flex flex-col gap-4"
+                        role="dialog" aria-modal="true" aria-labelledby="language-list-title"
+                        @click.stop>
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span class="material-symbols-rounded t-icon-accent text-2xl">translate</span>
+                                <h2 id="language-list-title" class="text-lg font-extrabold t-text-heading">Idiomas das vozes</h2>
+                            </div>
+                            <button type="button" @click="closeLanguageList" class="btn-ghost icon-only" aria-label="Fechar lista de idiomas">
+                                <span class="material-symbols-rounded text-xl select-none">close</span>
+                            </button>
+                        </div>
+                        <p class="text-xs t-text-muted font-medium">
+                            Padrão: en-US e pt-BR. Escolha um ou vários. A estrela favorita um idioma para ele aparecer primeiro.
+                        </p>
+                        <div class="p-2 rounded-xl t-bg-raised border t-border-light max-h-[55vh] overflow-y-auto" style="display: table; border-collapse: separate; border-spacing: 0 4px;">
+                            <div v-for="group in getGroupedVoiceTags()" :key="group.name"
+                                style="display: table-row;">
+                                <span class="text-[9px] font-extrabold uppercase tracking-wider t-text-muted text-right align-top pt-1 px-1.5" style="display: table-cell; white-space: nowrap;">{{ group.name }}</span>
+                                <div class="flex flex-row flex-wrap gap-1" style="display: table-cell; padding: 2px 4px 2px 6px;">
+                                    <button type="button" v-for="tag in group.tags" :key="tag" @click="handleTagVoiceClick(tag)"
+                                        class="h-7 px-2.5 select-none rounded-full border text-[11px] font-bold inline-flex items-center gap-1 transition-all duration-200 active:scale-95 shrink-0"
+                                        :aria-pressed="selectedVoiceTags.includes(tag) ? 'true' : 'false'"
+                                        :class="selectedVoiceTags.includes(tag)
+                                            ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white border-transparent shadow-sm'
+                                            : 't-chip t-chip-hover'">
+                                        <span v-if="getFlagByLang(tag)" class="text-xs">{{ getFlagByLang(tag) }}</span>
+                                        <span>{{ tag }}</span>
+                                        <span @click.stop="toggleFavoriteTag(tag)"
+                                            class="cursor-pointer transition-colors duration-150"
+                                            :class="isFavoriteTag(tag) ? 'text-amber-400' : 'opacity-40 hover:opacity-100'"
+                                            :title="isFavoriteTag(tag) ? 'Remover dos favoritos' : 'Favoritar idioma'">
+                                            <span class="material-symbols-rounded text-xs select-none">{{ isFavoriteTag(tag) ? 'star' : 'star_outline' }}</span>
+                                        </span>
+                                        <span v-if="selectedVoiceTags.includes(tag)" class="material-symbols-rounded text-xs">check</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <button type="button" @click="closeLanguageList" class="btn-primary self-end px-5">
+                            Concluir
+                        </button>
+                    </div>
+                </div>
+            </Transition>
+        </Teleport>
 
         <!-- ── Shortcuts modal ── -->
         <Teleport to="body">
@@ -348,40 +421,32 @@
                 <div v-if="showShortcuts" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
                     @click.self="showShortcuts = false">
                     <div class="modal-card t-bg-surface rounded-2xl border t-border-light t-shadow-card w-full max-w-sm p-6 flex flex-col gap-5"
+                        role="dialog" aria-modal="true" aria-labelledby="shortcuts-title"
                         @click.stop>
                         <div class="flex items-center justify-between">
                             <div class="flex items-center gap-2">
                                 <span class="material-symbols-rounded t-icon-accent text-2xl">keyboard</span>
-                                <h2 class="text-lg font-extrabold t-text-heading">Atalhos do Teclado</h2>
+                                <h2 id="shortcuts-title" class="text-lg font-extrabold t-text-heading">Atalhos do teclado</h2>
                             </div>
-                            <button @click="showShortcuts = false"
-                                class="p-1.5 rounded-lg t-text-muted hover:t-bg-raised transition-colors duration-150 flex items-center justify-center">
+                            <button type="button" @click="showShortcuts = false" class="btn-ghost icon-only" aria-label="Fechar atalhos">
                                 <span class="material-symbols-rounded text-xl select-none">close</span>
                             </button>
                         </div>
                         <div class="flex flex-col gap-2">
                             <div class="flex items-center justify-between px-3 py-2.5 rounded-xl t-bg-raised">
-                                <span class="text-sm font-semibold t-text-body flex items-center gap-2">
-                                    <kbd class="shortcut-kbd">F2</kbd>
-                                </span>
-                                <span class="text-sm t-text-label text-right">Ativar/desativar auto-falar ao focar</span>
+                                <kbd class="shortcut-kbd">F2</kbd>
+                                <span class="text-sm t-text-label text-right">Ativar/desativar ler ao focar a janela</span>
                             </div>
                             <div class="flex items-center justify-between px-3 py-2.5 rounded-xl t-bg-raised">
-                                <span class="text-sm font-semibold t-text-body flex items-center gap-2">
-                                    <kbd class="shortcut-kbd">Esc</kbd>
-                                </span>
+                                <kbd class="shortcut-kbd">Esc</kbd>
                                 <span class="text-sm t-text-label text-right">Fechar esta janela</span>
                             </div>
                         </div>
                         <p class="text-xs t-text-muted flex items-center gap-1.5 px-1">
                             <span class="material-symbols-rounded text-sm select-none">info</span>
-                            <span>O auto-falar desativa automaticamente após 5 min sem interação.</span>
+                            <span>Ler ao focar desativa automaticamente após 5 min sem interação.</span>
                         </p>
-                        <button @click="showShortcuts = false"
-                            class="self-end px-5 py-2 text-sm font-bold rounded-xl transition-colors duration-200"
-                            style="background: var(--primary); color: #fff;"
-                            @mouseenter="e => e.target.style.background = 'var(--primary-hover)'"
-                            @mouseleave="e => e.target.style.background = 'var(--primary)'">
+                        <button type="button" @click="showShortcuts = false" class="btn-primary self-end px-5">
                             Fechar
                         </button>
                     </div>
@@ -396,14 +461,14 @@
                 role="status"
                 aria-live="polite">
                 <span class="material-symbols-rounded text-xl t-icon-muted select-none">hearing_disabled</span>
-                <span>Auto-falar desativado após 5 min sem interação</span>
+                <span>Ler ao focar foi desativado após 5 min sem interação</span>
             </div>
         </Transition>
 
         <!-- ── Saída de áudio: aguardando / bloqueado / fallback ── -->
         <Transition name="modal">
             <div v-if="outputNotice"
-                class="fixed bottom-20 left-6 z-50 max-w-sm flex flex-col gap-3 px-4 py-3 rounded-xl border t-border-light t-bg-surface t-shadow-card text-sm font-semibold t-text-label"
+                class="fixed bottom-6 right-6 z-50 max-w-sm flex flex-col gap-3 px-4 py-3 rounded-xl border t-border-light t-bg-surface t-shadow-card text-sm font-semibold t-text-label"
                 :role="outputNotice.kind === 'timeout' || outputNotice.kind === 'error' ? 'alert' : 'status'"
                 :aria-live="outputNotice.kind === 'timeout' || outputNotice.kind === 'error' ? 'assertive' : 'polite'">
                 <div class="flex items-start gap-2.5">
@@ -411,16 +476,16 @@
                     <span>{{ outputNotice.message }}</span>
                 </div>
                 <div class="flex flex-row flex-wrap justify-end gap-2">
-                    <button v-if="outputNotice.canPlayDefault" @click="playOnDefaultOutput"
-                        class="px-3 py-1.5 text-xs font-bold rounded-lg border t-chip t-chip-hover transition-colors duration-200">
+                    <button type="button" v-if="outputNotice.canPlayDefault" @click="playOnDefaultOutput"
+                        class="btn-secondary !min-h-0 !py-1.5 !px-3 text-xs">
                         Tocar na saída padrão
                     </button>
-                    <button v-if="outputNotice.canCancel" @click="stop"
-                        class="px-3 py-1.5 text-xs font-bold rounded-lg t-danger t-danger-hover transition-colors duration-200">
+                    <button type="button" v-if="outputNotice.canCancel" @click="stop"
+                        class="btn-danger !min-h-0 !py-1.5 !px-3 text-xs">
                         Cancelar
                     </button>
-                    <button v-else @click="dismissOutputNotice"
-                        class="px-3 py-1.5 text-xs font-bold rounded-lg border t-chip t-chip-hover transition-colors duration-200">
+                    <button type="button" v-else @click="dismissOutputNotice"
+                        class="btn-secondary !min-h-0 !py-1.5 !px-3 text-xs">
                         Fechar
                     </button>
                 </div>
