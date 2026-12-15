@@ -1,6 +1,6 @@
-const test = require("node:test")
-const assert = require("node:assert/strict")
-const { splitSpeechChunks } = require("../../src/js/app.speech-chunker.js")
+import test from "node:test"
+import assert from "node:assert/strict"
+import { splitSpeechChunks } from "../../src/js/app.speech-chunker.js"
 
 test("returns no chunks for empty or blank text", () => {
     assert.deepEqual(splitSpeechChunks(""), [])

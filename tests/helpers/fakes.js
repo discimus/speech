@@ -1,9 +1,37 @@
-const fs = require("node:fs")
-const path = require("node:path")
-const vm = require("node:vm")
+import path from "node:path"
+import vm from "node:vm"
+import { fileURLToPath } from "node:url"
+import { buildSync } from "esbuild"
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, "..", "..")
-const SOURCES = ["app.audio-output.js", "app.speech-chunker.js", "app.services.js"]
+const JS_DIR = path.join(ROOT, "src", "js")
+
+let cachedBundleCode = null
+
+// Tests execute the real browser modules inside a vm context with browser globals.
+// esbuild bundles the ESM source graph once per process, keeping module isolation intact.
+function getBrowserBundleCode() {
+    if (cachedBundleCode) return cachedBundleCode
+
+    const entry = [
+        `export { AUDIO_PROBE, createAudioOutputMonitor } from ${JSON.stringify(path.join(JS_DIR, "app.audio-output.js"))}`,
+        `export { splitSpeechChunks } from ${JSON.stringify(path.join(JS_DIR, "app.speech-chunker.js"))}`,
+        `export { speechEngine, services, outputMonitor } from ${JSON.stringify(path.join(JS_DIR, "app.services.js"))}`,
+        `export { contentQueue, createContentFingerprint, CONTENT_QUEUE_STATUS } from ${JSON.stringify(path.join(JS_DIR, "app.content-queue.js"))}`
+    ].join("\n")
+
+    const result = buildSync({
+        stdin: { contents: entry, resolveDir: ROOT, loader: "js" },
+        bundle: true,
+        format: "iife",
+        globalName: "SpeechApp",
+        write: false,
+        logLevel: "silent"
+    })
+    cachedBundleCode = result.outputFiles[0].text
+    return cachedBundleCode
+}
 
 const FAST_TIMING = Object.freeze({ debounceMs: 5, settleMs: 5, enumerateTimeoutMs: 80, backoffMs: [10, 20] })
 
@@ -73,6 +101,12 @@ class FakeSpeechSynthesis {
             })
         } else if (behavior === "silent") {
             entry.outcome = "silent"
+        } else if (behavior !== "ok" && behavior !== "hang") {
+            run(2, () => {
+                entry.outcome = behavior
+                finish()
+                if (utterance.onerror) utterance.onerror({ error: behavior })
+            })
         } else {
             run(2, () => { if (utterance.onstart) utterance.onstart({}) })
             if (behavior === "hang") {
@@ -164,6 +198,9 @@ function makeApp(overrides = {}) {
         outputTarget: null,
         outputPolicy: "notify",
         outputWaitSeconds: 0.4,
+        speechContent: "",
+        queueMode: false,
+        queueItems: [],
         notifySpeechActivity() { },
         ...overrides
     }
@@ -173,7 +210,11 @@ function makeApp(overrides = {}) {
  * Executes the real browser scripts inside a vm context that provides just enough of
  * the DOM surface they touch. Returns the engine, the services facade and the factories.
  */
-function loadApp({ synth = new FakeSpeechSynthesis(), mediaDevices = new FakeMediaDevices(chromeList()) } = {}) {
+function loadApp({
+    synth = new FakeSpeechSynthesis(),
+    mediaDevices = new FakeMediaDevices(chromeList()),
+    clipboard = {}
+} = {}) {
     const store = new Map()
     const windowStub = {
         speechSynthesis: synth,
@@ -188,7 +229,7 @@ function loadApp({ synth = new FakeSpeechSynthesis(), mediaDevices = new FakeMed
         performance,
         AbortController,
         window: windowStub,
-        navigator: { mediaDevices, clipboard: {} },
+        navigator: { mediaDevices, clipboard },
         localStorage: {
             getItem: key => (store.has(key) ? store.get(key) : null),
             setItem: (key, value) => store.set(key, String(value)),
@@ -197,9 +238,8 @@ function loadApp({ synth = new FakeSpeechSynthesis(), mediaDevices = new FakeMed
         SpeechSynthesisUtterance: FakeUtterance
     })
 
-    const code = SOURCES.map(name => fs.readFileSync(path.join(ROOT, "src", "js", name), "utf8")).join("\n;\n")
     const api = vm.runInContext(
-        `${code}\n;({ speechEngine, services, outputMonitor, createAudioOutputMonitor, splitSpeechChunks, AUDIO_PROBE })`,
+        `${getBrowserBundleCode()}\n;SpeechApp`,
         context,
         { filename: "browser-bundle.js" }
     )
@@ -208,8 +248,8 @@ function loadApp({ synth = new FakeSpeechSynthesis(), mediaDevices = new FakeMed
 }
 
 /** Engine wired to a fast monitor, a fake app and fresh fakes. */
-function createHarness({ appOverrides, mediaDevices, synth, engineTiming } = {}) {
-    const loaded = loadApp({ synth, mediaDevices })
+function createHarness({ appOverrides, mediaDevices, synth, engineTiming, clipboard } = {}) {
+    const loaded = loadApp({ synth, mediaDevices, clipboard })
     const app = makeApp(appOverrides)
     const monitor = loaded.createAudioOutputMonitor({
         timing: FAST_TIMING,
@@ -217,14 +257,26 @@ function createHarness({ appOverrides, mediaDevices, synth, engineTiming } = {})
     })
     loaded.speechEngine.useApp(app)
     loaded.speechEngine.useMonitor(monitor)
+    loaded.contentQueue.useApp(app, loaded.speechEngine)
     Object.assign(loaded.speechEngine.timing, engineTiming || {})
     monitor.setTarget(app.outputTarget)
     monitor.start()
 
-    return { ...loaded, app, monitor, engine: loaded.speechEngine, dispose: () => { monitor.stop(); loaded.speechEngine.abort() } }
+    return {
+        ...loaded,
+        app,
+        monitor,
+        engine: loaded.speechEngine,
+        queue: loaded.contentQueue,
+        dispose: () => {
+            loaded.contentQueue.dispose()
+            monitor.stop()
+            loaded.speechEngine.abort()
+        }
+    }
 }
 
-module.exports = {
+export {
     FAST_TIMING,
     FakeMediaDevices,
     FakeSpeechSynthesis,

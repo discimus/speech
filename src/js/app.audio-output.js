@@ -399,14 +399,13 @@ function createAudioOutputMonitor(options = {}) {
     }
 }
 
-if (typeof module !== "undefined" && module.exports) {
-    module.exports = {
-        AUDIO_PROBE,
-        AUDIO_WAIT_REASON,
-        createAudioOutputMonitor,
-        normalizeOutputs,
-        resolveSystemDefault,
-        isDefaultOutput,
-        findTargetOutput
-    }
+export {
+    AUDIO_PROBE,
+    AUDIO_WAIT_REASON,
+    AUDIO_OUTPUT_TIMING,
+    createAudioOutputMonitor,
+    normalizeOutputs,
+    resolveSystemDefault,
+    isDefaultOutput,
+    findTargetOutput
 }

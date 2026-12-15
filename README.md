@@ -39,15 +39,48 @@ conectando, ele espera e começa sozinho, em vez de perder o início da fala.
 - A seleção de dispositivo exige contexto seguro (HTTPS ou `localhost`).
 - O "áudio" preservado durante a espera é o **texto**; o navegador não expõe o áudio sintetizado.
 
+## Desenvolvimento
+
+O projeto usa [Vite](https://vite.dev/) para desenvolvimento e build (requer Node `^20.19.0 || >=22.12.0`).
+As dependências de runtime (Vue) e o CSS (Tailwind via PostCSS) são gerenciados pelo npm/bundler.
+
+```
+npm install
+npm run dev      # servidor de desenvolvimento com HMR
+npm run build    # gera a versão de produção em dist/
+npm run preview  # serve o build de produção localmente
+```
+
+## Fila de conteúdo
+
+O botão de fila no canto superior direito liga o **modo fila** (persistido em `localStorage`).
+Com ele ligado, "Falar Texto" e o botão de play adicionam o conteúdo ao final da fila em vez de
+interromper a leitura atual. Se nada estiver tocando, o item começa imediatamente.
+
+- **Duplicados:** textos com o mesmo conteúdo falado (ignorando diferenças de maiúsculas/minúsculas
+  e espaços extras, mas preservando acentos e pontuação) são ignorados enquanto estão pendentes,
+  tocando ou com falha. Um texto já concluído pode ser adicionado novamente. O motivo é informado
+  ao usuário em vez de ignorado em silêncio.
+- **Painel da fila:** mostra o item atual, os pendentes e os concluídos; permite remover pendentes,
+  limpar pendentes e tentar novamente itens com falha. Uma falha pausa a fila em vez de pular o
+  conteúdo silenciosamente.
+- **Parar:** interrompe a reprodução e limpa a fila ("Parar tudo" quando há mais de um item).
+- **Desligar o modo fila:** afeta apenas novas adições; itens já na fila continuam até terminar ou
+  serem limpos. Falar em modo imediato substitui a fila atual.
+- **Auto-falar ao focar:** lê a área de transferência e empilha o conteúdo na fila (independentemente do
+  modo fila), sem interromper a fala atual. O mesmo conteúdo repetido é ignorado, inclusive depois de
+  já ter sido concluído, até que a área de transferência mude. Falar manualmente em modo imediato
+  continua substituindo a fila.
+- A fila vive apenas em memória (não sobrevive a recarregar a página).
+
 ## Testes
 
-Sem dependências: requer apenas Node 20+.
-
 ```
-node --test "tests/**/*.test.js"
+npm test
 ```
 
-Os testes executam os scripts reais do navegador com `speechSynthesis` e `mediaDevices` simulados. O
+Os testes compilam os módulos reais do navegador com esbuild e os executam em um contexto simulado
+com `speechSynthesis` e `mediaDevices` falsos. O
 comportamento com um fone Bluetooth físico não é automatizável; verifique manualmente:
 
 1. Fone conectado e definido como padrão → a fala começa normalmente.

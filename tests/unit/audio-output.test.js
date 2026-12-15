@@ -1,13 +1,13 @@
-const test = require("node:test")
-const assert = require("node:assert/strict")
-const {
+import test from "node:test"
+import assert from "node:assert/strict"
+import {
     AUDIO_PROBE,
     createAudioOutputMonitor,
     findTargetOutput,
     normalizeOutputs,
     resolveSystemDefault
-} = require("../../src/js/app.audio-output.js")
-const { FAST_TIMING, FakeMediaDevices, chromeList, delay, makeEnv, output, waitFor } = require("../helpers/fakes.js")
+} from "../../src/js/app.audio-output.js"
+import { FAST_TIMING, FakeMediaDevices, chromeList, delay, makeEnv, output, waitFor } from "../helpers/fakes.js"
 
 const HEADSET = { deviceId: "bt-1", label: "Headset BT", groupId: "g-bt" }
 

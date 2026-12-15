@@ -1,3 +1,9 @@
+import { AUDIO_PROBE, AUDIO_WAIT_REASON, createAudioOutputMonitor } from "./app.audio-output.js"
+import { splitSpeechChunks } from "./app.speech-chunker.js"
+import { OUTPUT_DEFAULT_WAIT_SECONDS, OUTPUT_POLICY, PLAYBACK } from "./app.constants.js"
+import { normalizeSpeechContent } from "./app.text.js"
+import { contentQueue, createContentFingerprint } from "./app.content-queue.js"
+
 function sortTagsByFavorite(tags, favoriteTags) {
     const favs = tags.filter(t => favoriteTags.includes(t)).sort()
     const rest = tags.filter(t => !favoriteTags.includes(t)).sort()
@@ -51,7 +57,6 @@ const SPEECH_MIN_START_TIMEOUT_MS = 1200
 const SPEECH_MAX_START_TIMEOUT_MS = 5000
 const SPEECH_MAX_RETRIES = 1
 const SPEECH_MAX_RECOVERIES = 3
-const OUTPUT_DEFAULT_WAIT_SECONDS = 8
 
 const SPEECH_TIMING = Object.freeze({
     probeTtlMs: 30000,
@@ -60,30 +65,7 @@ const SPEECH_TIMING = Object.freeze({
     stallGraceMs: 3000
 })
 
-const PLAYBACK = Object.freeze({
-    IDLE: "idle",
-    PROBING: "probing",
-    WAITING: "waiting",
-    SPEAKING: "speaking",
-    BLOCKED: "blocked"
-})
-
-const OUTPUT_POLICY = Object.freeze({
-    NOTIFY: "notify",
-    DEFAULT: "default",
-    CANCEL: "cancel"
-})
-
 const DEVICE_SPEECH_ERRORS = ["audio-hardware", "audio-busy"]
-
-function normalizeSpeechContent(text) {
-    return (text || "")
-        .replaceAll("\-\n", "")
-        .replaceAll(/\-\s+\n/g, "")
-        .replaceAll("\-\t", "")
-        .replaceAll("\r", " ")
-        .replaceAll("\n", " ")
-}
 
 function notifySpeechActivity(app) {
     if (app && typeof app.notifySpeechActivity === "function") {
@@ -142,10 +124,31 @@ const speechEngine = {
     probeEpoch: 0,
     probePromise: null,
     probeReadyAt: 0,
+    finishListeners: [],
 
     useApp(app) {
         this.app = app
         return this
+    },
+
+    onFinish(handler) {
+        if (typeof handler !== "function") return () => { }
+        this.finishListeners.push(handler)
+        return () => {
+            const index = this.finishListeners.indexOf(handler)
+            if (index >= 0) this.finishListeners.splice(index, 1)
+        }
+    },
+
+    emitFinish(result) {
+        // Copy so a listener that cancels or re-enters cannot disrupt this dispatch.
+        for (const handler of [...this.finishListeners]) {
+            try {
+                handler(result)
+            } catch (error) {
+                console.log(error)
+            }
+        }
     },
 
     useMonitor(monitor) {
@@ -469,7 +472,10 @@ const speechEngine = {
             if (DEVICE_SPEECH_ERRORS.includes(event && event.error)) {
                 this.recoverCurrentChunk(generation)
             } else {
-                this.finishPlayback(generation)
+                this.finishPlayback(generation, {
+                    status: "failed",
+                    reason: (event && event.error) || "speech-error"
+                })
             }
         }
 
@@ -488,7 +494,7 @@ const speechEngine = {
             }
 
             if (attempt >= SPEECH_MAX_RETRIES) {
-                this.finishPlayback(generation)
+                this.finishPlayback(generation, { status: "failed", reason: "start-timeout" })
                 return
             }
 
@@ -527,7 +533,7 @@ const speechEngine = {
 
         if (this.recoveries >= SPEECH_MAX_RECOVERIES) {
             window.speechSynthesis.cancel()
-            this.finishPlayback(generation)
+            this.finishPlayback(generation, { status: "failed", reason: "recovery-exhausted" })
             this.setNotice("error", "Não foi possível retomar a leitura. Verifique a saída de áudio e tente novamente.")
             return
         }
@@ -544,7 +550,7 @@ const speechEngine = {
         })
     },
 
-    finishPlayback(generation) {
+    finishPlayback(generation, result = { status: "completed" }) {
         if (generation !== this.generation) return
         this.clearStartTimer()
         this.clearStallTimer()
@@ -554,6 +560,7 @@ const speechEngine = {
         this.setState(PLAYBACK.IDLE)
         if (this.app) this.app.statusMessage = ""
         notifySpeechActivity(this.app)
+        this.emitFinish(result)
     },
 
     abort() {
@@ -569,6 +576,7 @@ const speechEngine = {
         window.speechSynthesis.cancel()
         if (this.app) this.app.statusMessage = ""
         notifySpeechActivity(this.app)
+        this.emitFinish({ status: "cancelled", reason: "aborted" })
     },
 
     handleOutputChange() {
@@ -592,10 +600,15 @@ const services = {
     buildVoiceList,
     app: null,
     unsubscribeOutput: null,
+    _lastFocusClipboardFingerprint: null,
+    _focusClipboardPending: false,
     useApp(app) {
         this.app = app
+        this._lastFocusClipboardFingerprint = null
+        this._focusClipboardPending = false
         speechEngine.useApp(app)
         speechEngine.useMonitor(outputMonitor)
+        contentQueue.useApp(app, speechEngine)
 
         if (this.unsubscribeOutput) this.unsubscribeOutput()
         this.unsubscribeOutput = outputMonitor.onChange(() => this.syncOutputInfo())
@@ -609,6 +622,7 @@ const services = {
         if (this.unsubscribeOutput) this.unsubscribeOutput()
         this.unsubscribeOutput = null
         outputMonitor.stop()
+        contentQueue.dispose()
         speechEngine.abort()
     },
     syncOutputInfo() {
@@ -757,6 +771,18 @@ const services = {
             window.speechSynthesis.addEventListener("voiceschanged", () => onVoicesReady(), { once: true })
         }
     },
+    enqueueContent(rawText) {
+        return contentQueue.enqueue(rawText)
+    },
+    removeQueuedContent(id) {
+        return contentQueue.removeItem(id)
+    },
+    retryQueuedContent(id) {
+        return contentQueue.retryItem(id)
+    },
+    clearQueuedContent() {
+        contentQueue.clearQueued()
+    },
     async speechAsync() {
         const self = this.app
 
@@ -769,31 +795,68 @@ const services = {
             console.log(e)
         }
 
+        if (self.queueMode) return contentQueue.enqueue(self.speechContent)
+        contentQueue.reset()
         await speechEngine.speakText(normalizeSpeechContent(self.speechContent))
     },
     speakCurrentContent() {
         const self = this.app
-        return speechEngine.speakText(normalizeSpeechContent(self.speechContent))
+        if (self.queueMode) return contentQueue.enqueue(self.speechContent)
+        contentQueue.reset()
+        speechEngine.speakText(normalizeSpeechContent(self.speechContent))
     },
     async speakFromClipboard() {
         const self = this.app
-
-        try {
-            if (typeof navigator.clipboard.readText === "function") {
-                const temp = await navigator.clipboard.readText()
-                self.speechContent = temp
-            }
-        } catch (e) {
-            console.log(e)
-            return
+        if (!self) return { ok: false, reason: "no-app" }
+        if (this._focusClipboardPending) return { ok: false, reason: "busy" }
+        if (typeof navigator.clipboard.readText !== "function") {
+            return { ok: false, reason: "unavailable" }
         }
 
-        await speechEngine.speakText(normalizeSpeechContent(self.speechContent))
+        this._focusClipboardPending = true
+        try {
+            let temp
+            try {
+                temp = await navigator.clipboard.readText()
+            } catch (e) {
+                console.log(e)
+                return { ok: false, reason: "clipboard-error" }
+            }
+
+            self.speechContent = temp
+            const fingerprint = createContentFingerprint(temp)
+            // Auto-speak ignores the same clipboard until it changes, even after the
+            // item has already finished playing.
+            if (fingerprint === this._lastFocusClipboardFingerprint) {
+                const duplicate = contentQueue.items.find(item => item.fingerprint === fingerprint)
+                return {
+                    ok: false,
+                    reason: "duplicate",
+                    status: duplicate && duplicate.status !== "done" ? duplicate.status : "done",
+                    ...(duplicate && duplicate.status !== "done" ? { item: { ...duplicate } } : {})
+                }
+            }
+            this._lastFocusClipboardFingerprint = fingerprint
+
+            return contentQueue.enqueue(temp)
+        } finally {
+            this._focusClipboardPending = false
+        }
     },
     isSpeechActive() {
         return speechEngine.isActive()
     },
     abort() {
+        contentQueue.reset()
         speechEngine.abort()
     }
+}
+
+export {
+    speechEngine,
+    services,
+    outputMonitor,
+    OUTPUT_DEFAULT_WAIT_SECONDS,
+    PLAYBACK,
+    OUTPUT_POLICY
 }

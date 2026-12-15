@@ -1,0 +1,291 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import {
+    FakeSpeechSynthesis,
+    createHarness,
+    delay,
+    waitFor
+} from "../helpers/fakes.js"
+
+async function waitQueueFinished(h, count) {
+    await waitFor(
+        () => h.synth.completed.length === count && h.app.queueItems.every(item => item.status === "done"),
+        { message: `queue to finish ${count} item(s)` }
+    )
+}
+
+test("plays queued contents sequentially, in order, without interrupting the current one", async t => {
+    const h = createHarness()
+    t.after(h.dispose)
+
+    const first = h.queue.enqueue("Primeiro texto.")
+    const second = h.queue.enqueue("Segundo texto.")
+    const third = h.queue.enqueue("Terceiro texto.")
+
+    assert.equal(first.ok, true)
+    assert.equal(first.started, true)
+    assert.equal(second.ok, true)
+    assert.equal(second.started, false)
+    assert.equal(third.ok, true)
+    assert.equal(third.started, false)
+    assert.deepEqual(
+        Array.from(h.app.queueItems, item => item.status),
+        ["speaking", "pending", "pending"]
+    )
+
+    await waitQueueFinished(h, 3)
+    assert.deepEqual(h.synth.completed, ["Primeiro texto.", "Segundo texto.", "Terceiro texto."])
+})
+
+test("ignores duplicates pending or speaking (case/whitespace insensitive) and allows re-adding after completion", async t => {
+    const h = createHarness()
+    t.after(h.dispose)
+
+    const first = h.queue.enqueue("Olá   mundo.")
+    assert.equal(first.ok, true)
+
+    const duplicateSpeaking = h.queue.enqueue("olá mundo.")
+    assert.equal(duplicateSpeaking.ok, false)
+    assert.equal(duplicateSpeaking.reason, "duplicate")
+    assert.equal(duplicateSpeaking.status, "speaking")
+
+    assert.equal(h.queue.enqueue("Segundo texto.").ok, true)
+    const duplicatePending = h.queue.enqueue("  SEGUNDO   TEXTO. ")
+    assert.equal(duplicatePending.ok, false)
+    assert.equal(duplicatePending.reason, "duplicate")
+    assert.equal(duplicatePending.status, "pending")
+    assert.equal(h.queue.items.length, 2, "duplicates are not added to the queue")
+
+    await waitQueueFinished(h, 2)
+
+    // Completed items leave the dedup window and history is pruned for the next batch.
+    const again = h.queue.enqueue("OLÁ MUNDO.")
+    assert.equal(again.ok, true)
+    assert.equal(again.started, true)
+    assert.equal(h.queue.items.length, 1)
+    await waitFor(() => h.synth.completed.length === 3)
+})
+
+test("blank content is ignored and counts as empty", async t => {
+    const h = createHarness()
+    t.after(h.dispose)
+
+    const blank = h.queue.enqueue("   ")
+    assert.equal(blank.ok, false)
+    assert.equal(blank.reason, "empty")
+    assert.equal(h.queue.items.length, 0)
+    assert.deepEqual(h.synth.log, [])
+})
+
+test("a failed item pauses the queue and keeps the next item pending; retry resumes both", async t => {
+    const synth = new FakeSpeechSynthesis()
+    const h = createHarness({ synth })
+    t.after(h.dispose)
+
+    let shouldFail = true
+    synth.behavior = entry => {
+        if (!entry.probe && shouldFail && entry.text === "Texto que falha.") return "synthesis-failed"
+        return "ok"
+    }
+
+    const failed = h.queue.enqueue("Texto que falha.")
+    const next = h.queue.enqueue("Texto seguinte.")
+    assert.equal(failed.ok, true)
+    assert.equal(next.ok, true)
+
+    await waitFor(() => h.app.queueItems[0].status === "error", { message: "first item to fail" })
+    await delay(80)
+
+    assert.deepEqual(synth.completed, [])
+    assert.equal(h.app.queueItems[1].status, "pending", "the next item must not play silently after a failure")
+    assert.equal(h.engine.playbackState, "idle")
+
+    const duplicateFailed = h.queue.enqueue("texto que falha.")
+    assert.equal(duplicateFailed.ok, false)
+    assert.equal(duplicateFailed.status, "error")
+
+    shouldFail = false
+    assert.equal(h.queue.retryItem(failed.item.id), true)
+    await waitQueueFinished(h, 2)
+    assert.deepEqual(h.synth.completed, ["Texto que falha.", "Texto seguinte."])
+})
+
+test("removing a failed item resumes the pending queue", async t => {
+    const synth = new FakeSpeechSynthesis()
+    const h = createHarness({ synth })
+    t.after(h.dispose)
+
+    synth.behavior = entry => (!entry.probe && entry.text === "Falha." ? "synthesis-failed" : "ok")
+
+    const failed = h.queue.enqueue("Falha.")
+    assert.equal(h.queue.enqueue("Depois da falha.").ok, true)
+    await waitFor(() => h.app.queueItems[0].status === "error")
+
+    assert.equal(h.queue.removeItem(failed.item.id), true)
+    await waitFor(() => h.synth.completed.length === 1 && h.app.queueItems.every(i => i.status === "done"))
+    assert.deepEqual(h.synth.completed, ["Depois da falha."])
+    assert.equal(h.app.queueItems.length, 1)
+})
+
+test("removing a pending item and clearing queued items never removes or interrupts the current one", async t => {
+    const h = createHarness()
+    t.after(h.dispose)
+
+    h.queue.enqueue("Atual.")
+    const pending = h.queue.enqueue("Pendente.")
+    h.queue.enqueue("Outro pendente.")
+
+    assert.equal(h.queue.removeItem(pending.item.id), true)
+    assert.deepEqual(Array.from(h.app.queueItems, item => item.text), ["Atual.", "Outro pendente."])
+    assert.equal(h.queue.removeItem(h.queue.items[0].id), false, "the speaking item cannot be removed")
+
+    h.queue.clearQueued()
+    assert.deepEqual(Array.from(h.app.queueItems, item => item.status), ["speaking"])
+
+    await waitFor(() => h.synth.completed.length === 1 && h.app.queueItems[0].status === "done")
+    await delay(60)
+    assert.deepEqual(h.synth.completed, ["Atual."])
+})
+
+test("abort/stop clears the queue and prevents pending items from playing", async t => {
+    const h = createHarness()
+    t.after(h.dispose)
+
+    h.queue.enqueue("Primeiro.")
+    h.queue.enqueue("Segundo.")
+    await waitFor(() => h.engine.playbackState === "speaking" && h.synth.spoken.length === 1)
+
+    h.services.abort()
+    await delay(80)
+
+    assert.equal(h.app.queueItems.length, 0)
+    assert.equal(h.engine.playbackState, "idle")
+    assert.deepEqual(h.synth.completed, [])
+    assert.equal(h.synth.spoken.filter(text => text === "Segundo.").length, 0)
+})
+
+test("focus clipboard stacks content in the queue and ignores the same clipboard until it changes", async t => {
+    const clipboard = { text: "Primeiro clipboard.", readText() { return Promise.resolve(this.text) } }
+    const h = createHarness({ clipboard })
+    t.after(h.dispose)
+    h.services.app = h.app
+
+    const first = await h.services.speakFromClipboard()
+    assert.equal(first.ok, true)
+    assert.equal(first.started, true)
+
+    const whileSpeaking = await h.services.speakFromClipboard()
+    assert.equal(whileSpeaking.ok, false)
+    assert.equal(whileSpeaking.reason, "duplicate")
+    assert.equal(whileSpeaking.status, "speaking")
+    assert.equal(h.queue.items.length, 1)
+
+    clipboard.text = "Segundo clipboard."
+    const second = await h.services.speakFromClipboard()
+    assert.equal(second.ok, true)
+    assert.equal(second.started, false)
+    assert.equal(h.app.queueItems[1].status, "pending")
+
+    const whilePending = await h.services.speakFromClipboard()
+    assert.equal(whilePending.ok, false)
+    assert.equal(whilePending.reason, "duplicate")
+    assert.equal(whilePending.status, "pending")
+    assert.equal(h.queue.items.length, 2)
+
+    await waitQueueFinished(h, 2)
+    assert.deepEqual(h.synth.completed, ["Primeiro clipboard.", "Segundo clipboard."])
+
+    // The same clipboard remains ignored after completion...
+    const afterDone = await h.services.speakFromClipboard()
+    assert.equal(afterDone.ok, false)
+    assert.equal(afterDone.reason, "duplicate")
+    assert.equal(afterDone.status, "done")
+    await delay(60)
+    assert.equal(h.synth.completed.length, 2)
+
+    // ...until the clipboard changes and comes back later.
+    clipboard.text = "Terceiro clipboard."
+    const third = await h.services.speakFromClipboard()
+    assert.equal(third.ok, true)
+    await waitQueueFinished(h, 3)
+    clipboard.text = "Segundo clipboard."
+    const again = await h.services.speakFromClipboard()
+    assert.equal(again.ok, true)
+    await waitQueueFinished(h, 4)
+    assert.deepEqual(h.synth.completed, [
+        "Primeiro clipboard.",
+        "Segundo clipboard.",
+        "Terceiro clipboard.",
+        "Segundo clipboard."
+    ])
+})
+
+test("focus clipboard ignores repeated focus while a clipboard read is still pending", async t => {
+    let resolveRead
+    const clipboard = {
+        readText() {
+            return new Promise(resolve => { resolveRead = resolve })
+        }
+    }
+    const h = createHarness({ clipboard })
+    t.after(h.dispose)
+    h.services.app = h.app
+
+    const firstRead = h.services.speakFromClipboard()
+    const secondRead = await h.services.speakFromClipboard()
+    assert.equal(secondRead.ok, false)
+    assert.equal(secondRead.reason, "busy")
+
+    resolveRead("Leitura pendente.")
+    const first = await firstRead
+    assert.equal(first.ok, true)
+    assert.equal(h.queue.items.length, 1)
+    await waitQueueFinished(h, 1)
+    assert.deepEqual(h.synth.completed, ["Leitura pendente."])
+})
+
+test("focus clipboard enqueues content even when queue mode is off and does not interrupt speech", async t => {
+    const clipboard = { text: "Ambiental.", readText() { return Promise.resolve(this.text) } }
+    const h = createHarness({ clipboard })
+    t.after(h.dispose)
+    h.services.app = h.app
+    h.app.queueMode = false
+
+    await h.services.speakFromClipboard()
+    await waitFor(() => h.engine.playbackState === "speaking")
+
+    clipboard.text = "Novo foco."
+    const second = await h.services.speakFromClipboard()
+    assert.equal(second.ok, true)
+    assert.equal(second.started, false)
+    assert.equal(h.app.queueItems[0].text, "Ambiental.")
+    assert.equal(h.app.queueItems[0].status, "speaking")
+
+    await waitQueueFinished(h, 2)
+    assert.deepEqual(h.synth.completed, ["Ambiental.", "Novo foco."])
+})
+
+test("services route submissions to the queue only when queue mode is on; immediate speech clears it", async t => {
+    const h = createHarness()
+    t.after(h.dispose)
+    h.services.app = h.app
+    h.app.queueMode = true
+
+    h.app.speechContent = "Rota de fila."
+    const queued = h.services.speakCurrentContent()
+    assert.equal(queued.ok, true)
+
+    const duplicate = h.services.speakCurrentContent()
+    assert.equal(duplicate.ok, false)
+    assert.equal(duplicate.reason, "duplicate")
+
+    h.app.queueMode = false
+    h.app.speechContent = "Fala imediata."
+    h.services.speakCurrentContent()
+
+    await waitFor(() => h.synth.completed.includes("Fala imediata."), { message: "immediate speech" })
+    await delay(60)
+
+    assert.equal(h.app.queueItems.length, 0)
+    assert.deepEqual(h.synth.completed, ["Fala imediata."], "the previous queue item is replaced, not resumed")
+})

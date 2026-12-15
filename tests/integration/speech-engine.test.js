@@ -1,6 +1,6 @@
-const test = require("node:test")
-const assert = require("node:assert/strict")
-const {
+import test from "node:test"
+import assert from "node:assert/strict"
+import {
     FakeMediaDevices,
     FakeSpeechSynthesis,
     chromeList,
@@ -10,7 +10,7 @@ const {
     makeApp,
     output,
     waitFor
-} = require("../helpers/fakes.js")
+} from "../helpers/fakes.js"
 
 const HEADSET = { deviceId: "bt-1", label: "Headset BT", groupId: "g-bt" }
 

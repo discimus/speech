@@ -1,3 +1,6 @@
+@tailwind base;
+@tailwind components;
+
 /* ═══════════════════════════════════════════
    Speech AI — Material Design 3 Stylesheet
    ═══════════════════════════════════════════ */
@@ -310,6 +313,39 @@ input[type="range"]::-moz-range-thumb {
     background: #4f46e5 !important;
 }
 
+/* ── Content queue mode toggle ── */
+.queue-mode-on {
+    background: #6366f1 !important;
+    border-color: #6366f1 !important;
+    color: #ffffff !important;
+}
+.queue-mode-on:hover {
+    background: #4f46e5 !important;
+}
+
+.queue-badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 9999px;
+    background: var(--danger-text);
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 17px;
+    text-align: center;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+    pointer-events: none;
+}
+
+.queue-item-current {
+    background: var(--primary-soft);
+    border-color: var(--primary-border);
+}
+
 /* ── FAB help button ── */
 .fab-help {
     background: linear-gradient(135deg, var(--play-from), var(--play-to));
@@ -391,6 +427,7 @@ input[type="range"]::-moz-range-thumb {
 .compact .h-10   { height: 1.75rem; }
 .compact .w-10   { width: 1.75rem; }
 .compact .max-h-44 { max-height: 8rem; }
+.compact .max-h-56 { max-height: 7rem; }
 .compact textarea { padding: 0.5rem; font-size: 0.75rem; }
 .compact select   { padding-top: 0.375rem; padding-bottom: 0.375rem; }
 .compact .text-lg  { font-size: 1rem; line-height: 1.25; }
@@ -416,3 +453,5 @@ input[type="range"]::-moz-range-thumb {
 .compact .fab-help .material-symbols-rounded.text-xl {
     font-size: 1.125rem !important;
 }
+
+@tailwind utilities;

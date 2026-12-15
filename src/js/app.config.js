@@ -1,3 +1,10 @@
+import {
+    services,
+    OUTPUT_DEFAULT_WAIT_SECONDS,
+    OUTPUT_POLICY,
+    PLAYBACK
+} from "./app.services.js"
+
 const FOCUS_SPEAK_IDLE_MS = 5 * 60 * 1000
 const FOCUS_SPEAK_IDLE_CHECK_MS = 15 * 1000
 const FOCUS_SPEAK_ACTIVITY_KEY = 'speech_focus_speak_last_activity'
@@ -41,7 +48,10 @@ const appConfig = {
             favoriteVoices: JSON.parse(localStorage.getItem('speech_fav_voices')) || [],
             focusSpeak: localStorage.getItem('speech_focus_speak') === 'true',
             focusSpeakIdleNotice: false,
-        showShortcuts: false,
+            queueMode: localStorage.getItem('speech_queue_mode') === 'true',
+            queueItems: [],
+            queueFeedback: null,
+            showShortcuts: false,
             playbackState: PLAYBACK.IDLE,
             outputNotice: null,
             outputTarget: readStoredJson('speech_output_target', null),
@@ -82,6 +92,7 @@ const appConfig = {
         window.removeEventListener('pageshow', this._visibilityHandler)
         clearInterval(this._focusSpeakIdleInterval)
         clearTimeout(this._noticeTimer)
+        clearTimeout(this._queueFeedbackTimer)
         services.dispose()
     },
     computed: {
@@ -119,6 +130,25 @@ const appConfig = {
                 error: 'error'
             }
             return this.outputNotice ? icons[this.outputNotice.kind] || 'info' : 'info'
+        },
+        queueActiveCount() {
+            return this.queueItems.filter(item => item.status !== 'done').length
+        },
+        queueRemainingCount() {
+            return this.queueItems.filter(item => item.status === 'pending' || item.status === 'speaking').length
+        },
+        queueClearableCount() {
+            return this.queueItems.filter(item => item.status === 'pending' || item.status === 'error').length
+        },
+        primaryActionLabel() {
+            if (!this.queueMode) return this.buttonSpeechTextContent
+            const pastes = this.buttonSpeechTextContent.toLowerCase().includes('paste')
+            return pastes ? 'Colar e adicionar à fila' : 'Adicionar à fila'
+        },
+        primaryActionIcon() {
+            const pastes = this.buttonSpeechTextContent.toLowerCase().includes('paste')
+            if (this.queueMode) return pastes ? 'content_paste' : 'playlist_add'
+            return pastes ? 'content_paste' : 'volume_up'
         }
     },
     watch: {
@@ -138,13 +168,85 @@ const appConfig = {
     },
     methods: {
         async speech() {
-            await services.speechAsync()
+            const result = await services.speechAsync()
+            this._handleQueueResult(result)
         },
         stop() {
             services.abort()
         },
         speakContentOnly() {
-            services.speakCurrentContent()
+            const result = services.speakCurrentContent()
+            this._handleQueueResult(result)
+        },
+        toggleQueueMode() {
+            this.queueMode = !this.queueMode
+            localStorage.setItem('speech_queue_mode', this.queueMode)
+            if (!this.queueMode && this.queueRemainingCount > 0) {
+                this.showQueueFeedback('Modo fila desativado — itens já na fila continuam.', 'info')
+            } else {
+                this.showQueueFeedback(this.queueMode ? 'Modo fila ativado.' : 'Modo fila desativado.', 'info')
+            }
+        },
+        _handleQueueResult(result) {
+            if (!result || typeof result.ok !== 'boolean') return
+            if (result.ok) {
+                this.showQueueFeedback(
+                    result.started ? 'Reproduzindo o texto.' : 'Texto adicionado à fila.',
+                    'success'
+                )
+                return
+            }
+            if (result.reason === 'duplicate') {
+                const messages = {
+                    speaking: 'Este texto já está sendo lido.',
+                    pending: 'Este texto já está na fila.',
+                    error: 'Este texto já está na fila, mas falhou — tente novamente ou remova.'
+                }
+                this.showQueueFeedback(messages[result.status] || messages.pending, 'warning')
+            }
+        },
+        showQueueFeedback(message, kind = 'info') {
+            clearTimeout(this._queueFeedbackTimer)
+            this.queueFeedback = { message, kind }
+            this._queueFeedbackTimer = setTimeout(() => {
+                this.queueFeedback = null
+            }, 3500)
+        },
+        removeQueueItem(item) {
+            services.removeQueuedContent(item.id)
+        },
+        retryQueueItem(item) {
+            services.retryQueuedContent(item.id)
+        },
+        clearQueued() {
+            services.clearQueuedContent()
+        },
+        previewQueueText(text) {
+            const clean = String(text || '').replace(/\s+/g, ' ').trim()
+            return clean.length > 140 ? `${clean.slice(0, 137)}…` : clean
+        },
+        queueItemIcon(item) {
+            switch (item.status) {
+                case 'speaking': return 'graphic_eq'
+                case 'done': return 'check_circle'
+                case 'error': return 'error'
+                default: return 'schedule'
+            }
+        },
+        queueItemStatusLabel(item) {
+            if (item.status === 'speaking') {
+                if (this.playbackState === 'waiting') return 'Aguardando dispositivo de saída'
+                if (this.playbackState === 'blocked') return 'Bloqueado — escolha uma opção'
+                if (this.playbackState === 'probing') return 'Verificando saída'
+                return 'Reproduzindo agora'
+            }
+            if (item.status === 'pending') return 'Aguardando na fila'
+            if (item.status === 'error') {
+                if (item.error === 'cancelled') return 'Interrompido'
+                if (item.error === 'recovery-exhausted') return 'Falhou: saída de áudio indisponível'
+                return 'Falhou'
+            }
+            return 'Concluído'
         },
         async enableOutputAccess() {
             await services.requestOutputAccess()
@@ -341,7 +443,6 @@ const appConfig = {
         _onWindowFocus() {
             if (!this.focusSpeak) return
             this._markUserActivity(true)
-            if (services.isSpeechActive() || this.statusMessage === 'On') return
             services.speakFromClipboard()
         },
         getFlagEmoji(countryCode) {
@@ -398,3 +499,5 @@ const appConfig = {
         }
     }
 }
+
+export { appConfig }

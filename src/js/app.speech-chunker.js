@@ -65,6 +65,4 @@ function splitSpeechChunks(text, maxLength = SPEECH_CHUNK_MAX_LENGTH) {
     return chunks
 }
 
-if (typeof module !== "undefined" && module.exports) {
-    module.exports = { splitSpeechChunks, SPEECH_CHUNK_MAX_LENGTH }
-}
+export { splitSpeechChunks, SPEECH_CHUNK_MAX_LENGTH }
