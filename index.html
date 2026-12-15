@@ -171,24 +171,13 @@
                 </section>
 
                 <section class="flex flex-col gap-2">
-                    <div class="flex flex-col sm:flex-row gap-2.5">
-                        <button type="button" @click="speech" class="btn-primary grow">
-                            <span class="material-symbols-rounded text-lg">{{ primaryActionIcon }}</span>
-                            <span>{{ primaryActionLabel }}</span>
-                        </button>
-                        <div class="flex gap-2.5">
-                            <button type="button" @click="speakContentOnly" class="btn-secondary grow"
-                                :title="queueMode ? 'Adicionar o texto digitado à fila' : 'Ler o texto digitado'">
-                                <span class="material-symbols-rounded text-lg">{{ queueMode ? 'playlist_add' : 'play_arrow' }}</span>
-                                <span>{{ queueMode ? 'Adicionar texto' : 'Ler texto' }}</span>
-                            </button>
-                            <button type="button" @click="stop" class="btn-danger"
-                                :title="queueRemainingCount > 1 ? 'Interromper a leitura e limpar a fila' : 'Interromper a leitura'">
-                                <span class="material-symbols-rounded text-lg">stop</span>
-                                <span>{{ queueRemainingCount > 1 ? 'Parar tudo' : 'Parar' }}</span>
-                            </button>
-                        </div>
-                    </div>
+                    <button type="button" @click="handlePrimaryAction" :disabled="primaryDisabled"
+                        :class="primaryAction.kind === 'stop' ? 'btn-danger' : 'btn-primary'"
+                        class="w-full min-h-[3rem] text-base"
+                        :title="primaryAction.kind === 'stop' ? 'Interromper a leitura' + (queueRemainingCount > 1 ? ' e limpar a fila' : '') : ''">
+                        <span class="material-symbols-rounded text-xl">{{ primaryAction.icon }}</span>
+                        <span>{{ primaryAction.label }}</span>
+                    </button>
                 </section>
 
                 <section class="flex flex-col gap-2">

@@ -50,6 +50,17 @@
     --play-hover-to: #6d28d9;
     --focus-ring: rgba(99, 102, 241, 0.1);
     --focus-border: #6366f1;
+
+    /* Material 3 color roles (tonal palette, indigo seed) */
+    --md-primary: #4f46e5;
+    --md-on-primary: #ffffff;
+    --md-primary-container: #e0e7ff;
+    --md-on-primary-container: #1e1b4b;
+    --md-secondary-container: #e2e8f0;
+    --md-on-secondary-container: #1e293b;
+    --md-error-container: #ffe4e6;
+    --md-on-error-container: #881337;
+    --md-state-hover: rgba(15, 23, 42, 0.08);
 }
 
 /* ── Design tokens (dark) ── */
@@ -97,6 +108,17 @@
     --play-hover-to: #a78bfa;
     --focus-ring: rgba(99, 102, 241, 0.15);
     --focus-border: #818cf8;
+
+    /* Material 3 color roles (dark) */
+    --md-primary: #c7d2fe;
+    --md-on-primary: #1e1b4b;
+    --md-primary-container: #312e81;
+    --md-on-primary-container: #e0e7ff;
+    --md-secondary-container: #334155;
+    --md-on-secondary-container: #e2e8f0;
+    --md-error-container: #881337;
+    --md-on-error-container: #ffe4e6;
+    --md-state-hover: rgba(255, 255, 255, 0.08);
 }
 
 /* ── Base ── */
@@ -335,32 +357,36 @@ input[type="range"]::-moz-range-thumb {
     transform: scale(.97);
 }
 
+.btn-primary:disabled,
+.btn-secondary:disabled,
+.btn-danger:disabled {
+    opacity: .38;
+    cursor: not-allowed;
+}
+
+/* Filled: main action (Material 3 "filled button") */
 .btn-primary {
-    color: #ffffff;
-    background: linear-gradient(135deg, var(--play-from), var(--play-to));
-    box-shadow: var(--shadow-btn);
-}
-.btn-primary:hover {
-    background: linear-gradient(135deg, var(--play-hover-from), var(--play-hover-to));
-    box-shadow: var(--shadow-btn-hover);
+    color: var(--md-on-primary);
+    background: var(--md-primary);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
 }
 
+/* Tonal: secondary action (Material 3 "tonal button") */
 .btn-secondary {
-    color: var(--text-label);
-    background: var(--surface-raised);
-    border: 1px solid var(--border-light);
-}
-.btn-secondary:hover {
-    background: var(--border-light);
+    color: var(--md-on-secondary-container);
+    background: var(--md-secondary-container);
 }
 
+/* Error tonal: destructive action such as stopping playback */
 .btn-danger {
-    color: var(--danger-text);
-    background: var(--danger-bg);
-    border: 1px solid var(--danger-border);
+    color: var(--md-on-error-container);
+    background: var(--md-error-container);
 }
+
+.btn-primary:hover,
+.btn-secondary:hover,
 .btn-danger:hover {
-    background: var(--danger-hover);
+    background-image: linear-gradient(var(--md-state-hover), var(--md-state-hover));
 }
 
 .btn-ghost {
@@ -456,9 +482,8 @@ input[type="range"]::-moz-range-thumb {
     background: var(--chip-hover);
 }
 .segmented-btn[aria-pressed="true"] {
-    color: #ffffff;
-    background: linear-gradient(135deg, var(--play-from), var(--play-to));
-    box-shadow: var(--shadow-btn);
+    color: var(--md-on-primary-container);
+    background: var(--md-primary-container);
 }
 
 .count-badge {
@@ -474,8 +499,8 @@ input[type="range"]::-moz-range-thumb {
     background: var(--primary-soft);
 }
 .segmented-btn[aria-pressed="true"] .count-badge {
-    color: #ffffff;
-    background: rgba(255, 255, 255, 0.25);
+    color: var(--md-on-primary);
+    background: var(--md-primary);
 }
 
 /* ── Playback status ── */

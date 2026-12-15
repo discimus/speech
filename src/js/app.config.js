@@ -152,15 +152,41 @@ const appConfig = {
         queueClearableCount() {
             return this.queueItems.filter(item => item.status === 'pending' || item.status === 'error').length
         },
-        primaryActionLabel() {
-            const pastes = this.buttonSpeechTextContent.toLowerCase().includes('paste')
-            if (this.queueMode) return pastes ? 'Colar e adicionar' : 'Adicionar'
-            return pastes ? 'Colar e ler' : 'Ler'
+        hasText() {
+            return this.speechContent.trim().length > 0
         },
-        primaryActionIcon() {
-            const pastes = this.buttonSpeechTextContent.toLowerCase().includes('paste')
-            if (this.queueMode) return pastes ? 'content_paste' : 'playlist_add'
-            return pastes ? 'content_paste' : 'volume_up'
+        canPaste() {
+            return this.buttonSpeechTextContent.toLowerCase().includes('paste')
+        },
+        isPlaying() {
+            return this.statusMessage === 'On' ||
+                ['probing', 'waiting', 'blocked'].includes(this.playbackState) ||
+                this.queueItems.some(item => item.status === 'speaking')
+        },
+        primaryDisabled() {
+            return !this.isPlaying && !this.hasText && !this.canPaste
+        },
+        primaryAction() {
+            if (this.isPlaying) {
+                return {
+                    kind: 'stop',
+                    icon: 'stop',
+                    label: this.queueRemainingCount > 1 ? 'Parar tudo' : 'Parar'
+                }
+            }
+            if (this.hasText) {
+                return this.queueMode
+                    ? { kind: 'play', icon: 'playlist_add', label: 'Adicionar à fila' }
+                    : { kind: 'play', icon: 'play_arrow', label: 'Ler' }
+            }
+            if (this.queueMode) {
+                return this.canPaste
+                    ? { kind: 'play', icon: 'content_paste', label: 'Colar e adicionar' }
+                    : { kind: 'play', icon: 'playlist_add', label: 'Adicionar' }
+            }
+            return this.canPaste
+                ? { kind: 'play', icon: 'content_paste', label: 'Colar e ler' }
+                : { kind: 'play', icon: 'play_arrow', label: 'Ler' }
         }
     },
     watch: {
@@ -185,6 +211,11 @@ const appConfig = {
         },
         stop() {
             services.abort()
+        },
+        handlePrimaryAction() {
+            if (this.isPlaying) return this.stop()
+            if (this.hasText) return this.speakContentOnly()
+            return this.speech()
         },
         speakContentOnly() {
             const result = services.speakCurrentContent()
