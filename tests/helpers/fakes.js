@@ -18,7 +18,8 @@ function getBrowserBundleCode() {
         `export { AUDIO_PROBE, createAudioOutputMonitor } from ${JSON.stringify(path.join(JS_DIR, "app.audio-output.js"))}`,
         `export { splitSpeechChunks } from ${JSON.stringify(path.join(JS_DIR, "app.speech-chunker.js"))}`,
         `export { speechEngine, services, outputMonitor } from ${JSON.stringify(path.join(JS_DIR, "app.services.js"))}`,
-        `export { contentQueue, createContentFingerprint, CONTENT_QUEUE_STATUS } from ${JSON.stringify(path.join(JS_DIR, "app.content-queue.js"))}`
+        `export { contentQueue, createContentFingerprint, CONTENT_QUEUE_STATUS } from ${JSON.stringify(path.join(JS_DIR, "app.content-queue.js"))}`,
+        `export { appConfig } from ${JSON.stringify(path.join(JS_DIR, "app.config.js"))}`
     ].join("\n")
 
     const result = buildSync({
@@ -244,7 +245,7 @@ function loadApp({
         { filename: "browser-bundle.js" }
     )
 
-    return { ...api, synth, mediaDevices }
+    return { ...api, synth, mediaDevices, storage: store }
 }
 
 /** Engine wired to a fast monitor, a fake app and fresh fakes. */

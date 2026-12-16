@@ -71,9 +71,8 @@ interromper a leitura atual. Se nada estiver tocando, o item começa imediatamen
   modo fila), sem interromper a fala atual. O mesmo conteúdo repetido é ignorado, inclusive depois de
   já ter sido concluído, até que a área de transferência mude. Falar manualmente em modo imediato
   continua substituindo a fila.
-- A fila vive apenas em memória (não sobrevive a recarregar a página).
-
-- **Rascunho:** o texto digitado é salvo localmente e volta ao recarregar a página.
+- A fila e o texto em edição vivem apenas em memória: nenhum conteúdo enviado para
+  leitura é persistido e nada sobrevive a recarregar a página.
 - **Atalho:** Ctrl+Enter executa a ação principal (ler, adicionar à fila ou parar).
 - **Progresso:** em textos longos, a barra e o status mostram o trecho que está sendo lido.
 

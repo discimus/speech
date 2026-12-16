@@ -40,7 +40,7 @@ const appConfig = {
             voice: null,
             voiceSelectionReady: false,
             speed: parseFloat(localStorage.getItem('speech_speed')) || 1,
-            speechContent: localStorage.getItem('speech_draft') || "",
+            speechContent: "",
             playbackProgress: null,
             buttonSpeechTextContent: "Paste and speech",
             statusMessage: "",
@@ -77,6 +77,12 @@ const appConfig = {
         }
     },
     async mounted() {
+        // Content submitted for speech must never be persisted; drop drafts left by older versions.
+        try {
+            localStorage.removeItem('speech_draft')
+        } catch (e) {
+            console.log(e)
+        }
         services.useApp(this)
         this.applyTheme()
         this.applyCompact()
@@ -219,13 +225,6 @@ const appConfig = {
     watch: {
         voiceListOpen(val) {
             if (!val) this.voiceFilter = ''
-        },
-        speechContent(val) {
-            try {
-                localStorage.setItem('speech_draft', val)
-            } catch (e) {
-                console.log(e)
-            }
         },
         speed(val) {
             localStorage.setItem('speech_speed', val)
