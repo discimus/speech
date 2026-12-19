@@ -30,7 +30,8 @@
                 </div>
                 <div class="flex items-center gap-2">
                     <button type="button" ref="queueToggleButton" @click="openQueuePanel"
-                        class="btn-ghost icon-only relative lg:hidden" aria-controls="queue-panel"
+                        class="btn-ghost icon-only relative lg:hidden"
+                        :class="queueSheetOpen ? 'btn-toggle-on' : ''" aria-controls="queue-panel"
                         :aria-expanded="queueSheetOpen ? 'true' : 'false'"
                         :aria-label="queueRemainingCount > 0 ? 'Abrir fila de conteúdo (' + queueRemainingCount + ' na fila)' : 'Abrir fila de conteúdo'"
                         :title="'Fila de conteúdo' + (queueRemainingCount > 0 ? ' (' + queueRemainingCount + ' na fila)' : '')">

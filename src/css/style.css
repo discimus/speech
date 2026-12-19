@@ -65,6 +65,11 @@
     --md-surface-container-high: #f8fafc;
     --md-scrim: rgba(15, 23, 42, 0.42);
     --md-sheet-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+    --toggle-active-bg: #c7d2fe;
+    --toggle-active-bg-hover: #a5b4fc;
+    --toggle-active-text: #1e1b4b;
+    --toggle-active-border: #4f46e5;
+    --toggle-active-shadow: 0 0 0 1px var(--toggle-active-border), 0 0 0 4px rgba(79, 70, 229, 0.16);
 }
 
 /* ── Design tokens (dark) ── */
@@ -127,6 +132,11 @@
     --md-surface-container-high: #1e293b;
     --md-scrim: rgba(2, 6, 23, 0.7);
     --md-sheet-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    --toggle-active-bg: #312e81;
+    --toggle-active-bg-hover: #3730a3;
+    --toggle-active-text: #e0e7ff;
+    --toggle-active-border: #a5b4fc;
+    --toggle-active-shadow: 0 0 0 1px var(--toggle-active-border), 0 0 0 4px rgba(129, 140, 248, 0.2);
 }
 
 /* ── Base ── */
@@ -409,12 +419,24 @@ input[type="range"]::-moz-range-thumb {
 .btn-ghost.icon-only {
     padding: 0.5rem;
     min-width: 44px;
+    border-radius: 999px;
 }
-.btn-ghost.btn-toggle-on,
+.btn-ghost.btn-toggle-on {
+    color: var(--toggle-active-text);
+    background: var(--toggle-active-bg);
+    border-color: var(--toggle-active-border);
+    box-shadow: var(--toggle-active-shadow);
+}
 .btn-ghost.btn-toggle-on:hover {
-    color: var(--primary);
-    background: var(--primary-soft);
-    border-color: var(--primary-border);
+    color: var(--toggle-active-text);
+    background: var(--toggle-active-bg-hover);
+    border-color: var(--toggle-active-border);
+    box-shadow: var(--toggle-active-shadow);
+}
+.btn-toggle-on .material-symbols-rounded {
+    color: inherit;
+    -webkit-text-fill-color: currentColor;
+    font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
 }
 
 .voice-picker {
