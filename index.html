@@ -58,7 +58,7 @@
                         <span class="material-symbols-rounded text-xl">{{ theme === 'light' ? 'dark_mode' : 'light_mode' }}</span>
                     </button>
                     <button type="button" @click="toggleShortcutsModal" class="btn-ghost icon-only" aria-haspopup="dialog"
-                        aria-label="Atalhos do teclado" title="Atalhos do teclado (F2)">
+                        aria-label="Atalhos do teclado" title="Atalhos do teclado (?)">
                         <span class="material-symbols-rounded text-xl">keyboard</span>
                     </button>
                     <button type="button" @click="toggleSettings" class="btn-ghost icon-only"
@@ -538,6 +538,22 @@
                             <div class="flex items-center justify-between px-3 py-2.5 rounded-xl t-bg-raised">
                                 <kbd class="shortcut-kbd">Ctrl + Enter</kbd>
                                 <span class="text-sm t-text-label text-right">Ler agora ou pausar/retomar</span>
+                            </div>
+                            <div class="flex items-center justify-between px-3 py-2.5 rounded-xl t-bg-raised">
+                                <kbd class="shortcut-kbd">Ctrl + Shift + Enter</kbd>
+                                <span class="text-sm t-text-label text-right">Adicionar à fila</span>
+                            </div>
+                            <div class="flex items-center justify-between px-3 py-2.5 rounded-xl t-bg-raised">
+                                <kbd class="shortcut-kbd">Espaço</kbd>
+                                <span class="text-sm t-text-label text-right">Pausar/retomar a leitura</span>
+                            </div>
+                            <div class="flex items-center justify-between px-3 py-2.5 rounded-xl t-bg-raised">
+                                <kbd class="shortcut-kbd">Shift + Esc</kbd>
+                                <span class="text-sm t-text-label text-right">Parar leitura e limpar a fila</span>
+                            </div>
+                            <div class="flex items-center justify-between px-3 py-2.5 rounded-xl t-bg-raised">
+                                <kbd class="shortcut-kbd">?</kbd>
+                                <span class="text-sm t-text-label text-right">Abrir/fechar atalhos do teclado</span>
                             </div>
                             <div class="flex items-center justify-between px-3 py-2.5 rounded-xl t-bg-raised">
                                 <kbd class="shortcut-kbd">Esc</kbd>

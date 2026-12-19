@@ -5,6 +5,7 @@ import {
     PLAYBACK
 } from "./app.services.js"
 import { filterVoices } from "./app.voice-filter.js"
+import { SHORTCUT_ACTION, resolveShortcut } from "./app.shortcuts.js"
 
 const FOCUS_SPEAK_IDLE_MS = 5 * 60 * 1000
 const FOCUS_SPEAK_IDLE_CHECK_MS = 15 * 1000
@@ -704,40 +705,57 @@ const appConfig = {
             this._showIdleNotice('Ler ao focar foi desativado após 5 min sem interação')
         },
         _onKeyDown(e) {
-            if (this.queueSheetOpen) {
-                if (e.key === 'Escape') {
-                    e.preventDefault()
+            const shortcut = resolveShortcut(e, {
+                queueSheetOpen: this.queueSheetOpen,
+                showShortcuts: this.showShortcuts,
+                voiceListOpen: this.voiceListOpen,
+                languageListOpen: this.languageListOpen,
+                settingsOpen: this.settingsOpen,
+                isPlaying: this.isPlaying,
+                hasText: this.hasText,
+                canPaste: this.canPaste,
+                queueRemainingCount: this.queueRemainingCount
+            })
+            if (!shortcut) return
+            if (shortcut.preventDefault) e.preventDefault()
+
+            switch (shortcut.action) {
+                case SHORTCUT_ACTION.CLOSE_QUEUE_PANEL:
                     this.closeQueuePanel()
                     return
-                }
-                if (e.key === 'Tab') {
+                case SHORTCUT_ACTION.TRAP_QUEUE_FOCUS:
                     this._trapQueuePanelFocus(e)
                     return
-                }
-            }
-            const overlayOpen = this.showShortcuts || this.voiceListOpen || this.languageListOpen
-            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !overlayOpen &&
-                (this.isPlaying || this.hasText || this.canPaste)) {
-                e.preventDefault()
-                if (this.isPlaying) this.toggleQueuePause()
-                else this.speakNow()
-                return
-            }
-            if (e.key === 'F2' && !['INPUT', 'TEXTAREA'].includes(e.target.tagName)) {
-                e.preventDefault()
-                this.toggleFocusSpeak()
-            }
-            if (e.key === 'Escape' && this.voiceListOpen) {
-                this.voiceListOpen = false
-            }
-            if (e.key === 'Escape' && this.languageListOpen) {
-                this.languageListOpen = false
-            }
-            if (e.key === 'Escape' && this.settingsOpen) {
-                this.settingsOpen = false
-            }
-            if (e.key === 'Escape' && this.showShortcuts) {
-                this.showShortcuts = false
+                case SHORTCUT_ACTION.CLOSE_VOICE_LIST:
+                    this.voiceListOpen = false
+                    return
+                case SHORTCUT_ACTION.CLOSE_LANGUAGE_LIST:
+                    this.languageListOpen = false
+                    return
+                case SHORTCUT_ACTION.CLOSE_SETTINGS:
+                    this.settingsOpen = false
+                    return
+                case SHORTCUT_ACTION.CLOSE_SHORTCUTS:
+                    this.showShortcuts = false
+                    return
+                case SHORTCUT_ACTION.SPEAK_NOW:
+                    this.speakNow()
+                    return
+                case SHORTCUT_ACTION.TOGGLE_PAUSE:
+                    this.toggleQueuePause()
+                    return
+                case SHORTCUT_ACTION.ADD_TO_QUEUE:
+                    this.enqueueText()
+                    return
+                case SHORTCUT_ACTION.TOGGLE_SHORTCUTS:
+                    this.toggleShortcutsModal()
+                    return
+                case SHORTCUT_ACTION.STOP:
+                    this.stop()
+                    return
+                case SHORTCUT_ACTION.TOGGLE_FOCUS_SPEAK:
+                    this.toggleFocusSpeak()
+                    return
             }
         },
         openVoiceList() {

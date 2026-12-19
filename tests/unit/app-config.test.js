@@ -126,6 +126,53 @@ test("a paused queue still counts as active playback and shows its status", t =>
     }, { status: "speaking" }), "Pausado · trecho 2 de 3")
 })
 
+test("keyboard shortcut resolver is wired to app actions", t => {
+    const loaded = loadApp()
+    t.after(() => loaded.services.dispose())
+    const calls = []
+    const context = {
+        queueSheetOpen: false,
+        showShortcuts: false,
+        voiceListOpen: false,
+        languageListOpen: false,
+        settingsOpen: false,
+        isPlaying: true,
+        hasText: true,
+        canPaste: true,
+        queueRemainingCount: 1,
+        toggleQueuePause: () => calls.push("pause"),
+        enqueueText: () => calls.push("enqueue"),
+        speakNow: () => calls.push("speak"),
+        stop: () => calls.push("stop"),
+        toggleShortcutsModal: () => calls.push("shortcuts"),
+        toggleFocusSpeak: () => calls.push("focus"),
+        closeQueuePanel: () => calls.push("close-queue"),
+        _trapQueuePanelFocus: () => calls.push("trap-focus")
+    }
+    const dispatch = payload => {
+        let prevented = false
+        loaded.appConfig.methods._onKeyDown.call(context, {
+            target: { tagName: "BODY" },
+            ctrlKey: false,
+            metaKey: false,
+            altKey: false,
+            shiftKey: false,
+            repeat: false,
+            preventDefault() { prevented = true },
+            ...payload
+        })
+        return prevented
+    }
+
+    assert.equal(dispatch({ key: " " }), true)
+    assert.equal(dispatch({ key: "Enter", ctrlKey: true, shiftKey: true }), true)
+    assert.equal(dispatch({ key: "Escape", shiftKey: true }), true)
+    assert.equal(dispatch({ key: "?" }), true)
+    assert.equal(dispatch({ key: "F2" }), true)
+    assert.equal(dispatch({ key: "Tab", target: { tagName: "TEXTAREA" } }), false)
+    assert.deepEqual(calls, ["pause", "enqueue", "stop", "shortcuts", "focus"])
+})
+
 test("speech content is not persisted when it changes", t => {
     const loaded = loadApp()
     t.after(() => loaded.services.dispose())

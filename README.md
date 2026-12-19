@@ -100,7 +100,7 @@ tocando (se a fila estiver vazia, começa imediatamente). Não há mais modo pr�
   preserva a fila e o texto atual. "Ler agora" continua substituindo a fila.
 - A fila e o texto em edição vivem apenas em memória: nenhum conteúdo enviado para
   leitura é persistido e nada sobrevive a recarregar a página.
-- **Atalho:** Ctrl+Enter executa a ação principal do momento (ler agora quando ocioso, pausar/retomar durante a leitura).
+- **Atalhos:** Ctrl+Enter lê agora ou pausa/retoma; Ctrl+Shift+Enter adiciona à fila; Espaço pausa/retoma; Shift+Esc para a leitura e limpa a fila; `?` abre/fecha a janela de atalhos; F2 ativa/desativa ler ao focar; Esc fecha painéis e janelas.
 - **Progresso:** em textos longos, a barra e o status mostram o trecho que está sendo lido.
 
 ## Testes
