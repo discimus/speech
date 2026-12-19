@@ -12,6 +12,71 @@ test("speech content starts empty and ignores legacy persisted drafts", t => {
     assert.equal(data.speechContent, "")
 })
 
+test("queue pause action reflects idle, speaking and paused states", t => {
+    const loaded = loadApp()
+    t.after(() => loaded.services.dispose())
+    const computed = loaded.appConfig.computed
+
+    assert.equal(computed.queuePauseAction.call({
+        queueRemainingCount: 0,
+        queuePendingCount: 0,
+        queuePaused: false,
+        queueItems: []
+    }), null)
+
+    const onlyCurrent = computed.queuePauseAction.call({
+        queueRemainingCount: 1,
+        queuePendingCount: 0,
+        queuePaused: false,
+        queueItems: [{ status: "speaking" }]
+    })
+    assert.equal(onlyCurrent.label, "Pausar")
+    assert.equal(onlyCurrent.disabled, false)
+
+    const paused = computed.queuePauseAction.call({
+        queueRemainingCount: 1,
+        queuePendingCount: 0,
+        queuePaused: true,
+        queueItems: [{ status: "speaking" }]
+    })
+    assert.equal(paused.label, "Retomar")
+    assert.equal(paused.disabled, false)
+    assert.equal(paused.accent, true)
+})
+
+test("a paused queue still counts as active playback and shows its status", t => {
+    const loaded = loadApp()
+    t.after(() => loaded.services.dispose())
+    const computed = loaded.appConfig.computed
+
+    const pausedContext = {
+        statusMessage: "",
+        playbackState: "idle",
+        queuePaused: true,
+        queuePendingCount: 1,
+        progressLabel: "",
+        queueItems: [{ status: "pending" }]
+    }
+    assert.equal(computed.isPlaying.call(pausedContext), true)
+    assert.equal(computed.playbackStatus.call(pausedContext).text, "Fila pausada")
+
+    const audioPausedContext = {
+        statusMessage: "",
+        playbackState: "paused",
+        queuePaused: true,
+        queuePendingCount: 0,
+        progressLabel: "trecho 2 de 3",
+        queueItems: [{ status: "speaking" }]
+    }
+    assert.equal(computed.playbackStatus.call(audioPausedContext).text, "Leitura pausada")
+    assert.equal(computed.isPlaying.call(audioPausedContext), true)
+    assert.equal(loaded.appConfig.methods.queueItemStatusLabel.call({
+        playbackState: "paused",
+        progressLabel: "trecho 2 de 3",
+        queuePaused: true
+    }, { status: "speaking" }), "Pausado · trecho 2 de 3")
+})
+
 test("speech content is not persisted when it changes", t => {
     const loaded = loadApp()
     t.after(() => loaded.services.dispose())

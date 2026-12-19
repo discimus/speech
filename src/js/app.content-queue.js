@@ -80,9 +80,12 @@ const contentQueue = {
     },
 
     pauseQueue() {
-        if (this.paused || !this.hasPending()) return false
+        const engineBusy = this.engine &&
+            (this.engine.isActive() || this.engine.isPaused() || this.engine.playbackState === PLAYBACK.BLOCKED)
+        if (this.paused || (!this.hasPending() && this.activeId === null && !engineBusy)) return false
         this.paused = true
         this.publish()
+        if (this.engine && typeof this.engine.pause === "function") this.engine.pause()
         return true
     },
 
@@ -90,8 +93,16 @@ const contentQueue = {
         if (!this.paused) return false
         this.paused = false
         this.publish()
+        if (this.engine && typeof this.engine.isPaused === "function" && this.engine.isPaused()) {
+            this.engine.resume()
+            return true
+        }
         if (this.canStartNow() && this.hasPending()) this.startNext()
         return true
+    },
+
+    keepPauseWithActiveWork() {
+        return this.engine && typeof this.engine.isPaused === "function" && this.engine.isPaused()
     },
 
     enqueue(rawText) {
@@ -243,7 +254,9 @@ const contentQueue = {
         if (outcome.status === "completed") {
             if (this.startNext()) return
         }
-        if (this.paused && !this.hasPending()) this.paused = false
+        if (this.paused && !this.hasPending() && !this.keepPauseWithActiveWork() && this.activeId === null) {
+            this.paused = false
+        }
         this.publish()
     },
 
@@ -255,7 +268,9 @@ const contentQueue = {
             this.items.splice(index, 0, removed)
             return false
         }
-        if (this.paused && !this.hasPending()) this.paused = false
+        if (this.paused && !this.hasPending() && !this.keepPauseWithActiveWork() && this.activeId === null) {
+            this.paused = false
+        }
         this.publish()
         if (this.canStartNow() && this.hasPending()) this.startNext()
         return true
@@ -278,7 +293,9 @@ const contentQueue = {
             item.status === CONTENT_QUEUE_STATUS.DONE
         )
         const hadPause = this.paused
-        if (this.paused && !this.hasPending()) this.paused = false
+        if (this.paused && !this.hasPending() && !this.keepPauseWithActiveWork() && this.activeId === null) {
+            this.paused = false
+        }
         if (this.items.length !== before || this.paused !== hadPause) this.publish()
     },
 

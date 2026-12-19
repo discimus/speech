@@ -192,6 +192,7 @@ const appConfig = {
                 case 'probing': return { text: 'Verificando saída', tone: 'warning' }
                 case 'waiting': return { text: 'Aguardando dispositivo de saída', tone: 'warning' }
                 case 'blocked': return { text: 'Bloqueado: escolha uma ação', tone: 'danger' }
+                case 'paused': return { text: 'Leitura pausada', tone: 'warning' }
                 default: return { text: 'Pronto', tone: 'idle' }
             }
         },
@@ -202,9 +203,10 @@ const appConfig = {
             return this.queueItems.filter(item => item.status === 'pending').length
         },
         queueSummaryText() {
-            if (this.queuePaused && this.queuePendingCount > 0) {
-                const speaking = this.queueItems.some(item => item.status === 'speaking')
-                return (speaking ? 'pausa após o atual · ' : 'pausada · ') + this.queuePendingCount + ' na fila'
+            if (this.queuePaused) {
+                return this.queuePendingCount > 0 || this.queueRemainingCount > 0
+                    ? 'pausada · ' + this.queueRemainingCount + ' na fila'
+                    : 'pausada'
             }
             return this.queueRemainingCount > 0 ? this.queueRemainingCount + ' na fila' : 'finalizada'
         },
@@ -220,10 +222,30 @@ const appConfig = {
         canPaste() {
             return this.buttonSpeechTextContent.toLowerCase().includes('paste')
         },
+        queuePauseAction() {
+            if (this.queueRemainingCount === 0) return null
+            if (this.queuePaused) {
+                return {
+                    icon: 'play_arrow',
+                    label: 'Retomar',
+                    title: 'Retomar a leitura e a fila',
+                    disabled: false,
+                    accent: true
+                }
+            }
+            return {
+                icon: 'pause',
+                label: 'Pausar',
+                title: 'Pausar a leitura e manter a fila',
+                disabled: false,
+                accent: false
+            }
+        },
         isPlaying() {
             return this.statusMessage === 'On' ||
-                ['probing', 'waiting', 'blocked'].includes(this.playbackState) ||
-                this.queueItems.some(item => item.status === 'speaking')
+                ['probing', 'waiting', 'paused', 'blocked'].includes(this.playbackState) ||
+                this.queueItems.some(item => item.status === 'speaking') ||
+                (this.queuePaused && this.queuePendingCount > 0)
         },
         primaryDisabled() {
             return !this.isPlaying && !this.hasText && !this.canPaste
@@ -363,17 +385,11 @@ const appConfig = {
         },
         toggleQueuePause() {
             if (this.queuePaused) {
-                if (services.resumeQueuedContent()) this.showQueueFeedback('Fila retomada.', 'info')
+                if (services.resumeQueuedContent()) this.showQueueFeedback('Leitura retomada.', 'info')
                 return
             }
-            const speaking = this.queueItems.some(item => item.status === 'speaking')
             if (services.pauseQueuedContent()) {
-                this.showQueueFeedback(
-                    speaking
-                        ? 'Fila pausada — o item atual termina e os próximos aguardam.'
-                        : 'Fila pausada — os próximos itens aguardam.',
-                    'info'
-                )
+                this.showQueueFeedback('Leitura pausada — o trecho atual será repetido do início.', 'info')
             }
         },
         clearQueued() {
@@ -446,6 +462,9 @@ const appConfig = {
         },
         queueItemStatusLabel(item) {
             if (item.status === 'speaking') {
+                if (this.playbackState === 'paused') {
+                    return this.progressLabel ? 'Pausado · ' + this.progressLabel : 'Pausado'
+                }
                 if (this.playbackState === 'waiting') return 'Aguardando dispositivo de saída'
                 if (this.playbackState === 'blocked') return 'Bloqueado — escolha uma opção'
                 if (this.playbackState === 'probing') return 'Verificando saída'

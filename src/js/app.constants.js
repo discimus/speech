@@ -5,6 +5,7 @@ const PLAYBACK = Object.freeze({
     PROBING: "probing",
     WAITING: "waiting",
     SPEAKING: "speaking",
+    PAUSED: "paused",
     BLOCKED: "blocked"
 })
 

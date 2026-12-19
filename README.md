@@ -68,9 +68,11 @@ interromper a leitura atual. Se nada estiver tocando, o item começa imediatamen
   sem criar entradas novas, e são repetidos do começo. A fala atual é interrompida na hora, itens
   anteriores permanecem concluídos e falhas posteriores ao alvo são tentadas novamente. Se a fila
   estiver pausada, o rebobinar apenas prepara a ordem e aguarda a retomada.
-- **Pausar/retomar a fila:** pausar deixa o item atual terminar e impede o início dos próximos;
-  retomar inicia o próximo pendente. Itens adicionados enquanto a fila está pausada aguardam. A pausa
-  é encerrada automaticamente quando não restam pendentes ou quando a fila é limpa/reiniciada.
+- **Pausar/retomar a fila:** botão ao lado da ação principal, visível enquanto há itens na fila.
+  Pausar cancela imediatamente a fala atual e congela a fila; ao retomar, o **trecho atual é repetido
+  desde o início** (até ~200 caracteres) após revalidar a saída de áudio, e os próximos seguem na
+  ordem. Funciona inclusive com um único item e durante espera de dispositivo. Itens adicionados
+  enquanto a fila está pausada aguardam. Parar, fala imediata e reset limpam a pausa.
 - **Dividir texto em trechos:** botão no cabeçalho (persistido em `localStorage`). Quando ativo, o texto
   enviado manualmente e o clipboard lido pelo auto-focar passam por segmentação inteligente: quebras
   visuais de PDF são unidas, parágrafos, títulos e itens de lista viram trechos independentes,

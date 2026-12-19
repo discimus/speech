@@ -162,6 +162,7 @@ const speechEngine = {
     timing: { ...SPEECH_TIMING },
     generation: 0,
     active: false,
+    paused: false,
     playbackState: PLAYBACK.IDLE,
     queue: null,
     recoveries: 0,
@@ -210,6 +211,44 @@ const speechEngine = {
 
     isActive() {
         return this.active || window.speechSynthesis.speaking
+    },
+
+    isPaused() {
+        return this.paused
+    },
+
+    pause() {
+        if (!this.queue) return false
+        if (this.paused && this.playbackState === PLAYBACK.PAUSED) return true
+        this.generation++
+        this.cancelWait()
+        this.clearStartTimer()
+        this.clearStallTimer()
+        this.invalidateUtterance()
+        window.speechSynthesis.cancel()
+        this.active = true
+        this.paused = true
+        this.clearNotice()
+        if (this.app) this.app.statusMessage = ""
+        this.setState(PLAYBACK.PAUSED)
+        return true
+    },
+
+    resume() {
+        if (!this.paused || !this.queue) return false
+        const generation = ++this.generation
+        this.paused = false
+        this.recoveries = 0
+        this.active = true
+        this.clearNotice()
+        if (this.app) this.app.statusMessage = ""
+        this.setState(PLAYBACK.PROBING)
+        window.speechSynthesis.cancel()
+        settleAfterCancel().then(() => {
+            if (generation !== this.generation) return
+            this.runQueue(generation)
+        })
+        return true
     },
 
     setState(state) {
@@ -351,6 +390,7 @@ const speechEngine = {
         this.invalidateUtterance()
         this.queue = null
         this.recoveries = 0
+        this.paused = false
         this.active = true
         this.clearNotice()
         this.setState(PLAYBACK.PROBING)
@@ -364,12 +404,12 @@ const speechEngine = {
         if (chunks.length === 0) return
 
         const generation = this.beginRequest()
+        this.queue = { chunks, index: 0 }
 
         window.speechSynthesis.cancel()
         await settleAfterCancel()
         if (generation !== this.generation) return
 
-        this.queue = { chunks, index: 0 }
         // Resolves once the request is accepted; waiting for the output can take a long
         // time and is observable through playbackState/outputNotice, not this promise.
         this.runQueue(generation)
@@ -613,6 +653,7 @@ const speechEngine = {
         this.invalidateUtterance()
         this.queue = null
         this.active = false
+        this.paused = false
         this.setState(PLAYBACK.IDLE)
         if (this.app) this.app.statusMessage = ""
         notifySpeechActivity(this.app)
@@ -627,6 +668,7 @@ const speechEngine = {
         this.invalidateUtterance()
         this.queue = null
         this.active = false
+        this.paused = false
         this.setState(PLAYBACK.IDLE)
         this.clearNotice()
         window.speechSynthesis.cancel()

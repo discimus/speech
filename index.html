@@ -182,15 +182,8 @@
                     </div>
 
                     <template v-if="queueItems.length > 0">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                            <button v-if="queuePendingCount > 0" @click="toggleQueuePause"
-                                class="queue-toolbar-btn t-chip t-chip-hover"
-                                :title="queuePaused ? 'Retomar a execução da fila' : 'Pausar a fila após o item atual terminar'"
-                                :aria-pressed="queuePaused ? 'true' : 'false'">
-                                <span class="material-symbols-rounded text-sm select-none">{{ queuePaused ? 'play_arrow' : 'pause' }}</span>
-                                <span>{{ queuePaused ? 'Retomar' : 'Pausar' }}</span>
-                            </button>
-                            <button v-if="queueClearableCount > 0" @click="clearQueued"
+                        <div v-if="queueClearableCount > 0" class="flex flex-wrap items-center gap-1.5">
+                            <button @click="clearQueued"
                                 class="queue-toolbar-btn t-chip t-chip-hover"
                                 title="Remover itens pendentes e com falha (o item em reprodução continua)">
                                 <span class="material-symbols-rounded text-sm select-none">clear_all</span>
@@ -282,14 +275,25 @@
                     </p>
                 </section>
 
-                <section class="flex flex-col gap-2">
-                    <button type="button" @click="handlePrimaryAction" :disabled="primaryDisabled"
-                        :class="primaryAction.kind === 'stop' ? 'btn-danger' : 'btn-primary'"
-                        class="w-full min-h-[3rem] text-base"
-                        :title="primaryAction.kind === 'stop' ? 'Interromper a leitura' + (queueRemainingCount > 1 ? ' e limpar a fila' : '') : 'Atalho: Ctrl + Enter'">
-                        <span class="material-symbols-rounded text-xl">{{ primaryAction.icon }}</span>
-                        <span>{{ primaryAction.label }}</span>
-                    </button>
+                <section>
+                    <div class="queue-transport-row">
+                        <button type="button" @click="handlePrimaryAction" :disabled="primaryDisabled"
+                            :class="primaryAction.kind === 'stop' ? 'btn-danger' : 'btn-primary'"
+                            class="queue-primary-btn min-h-[3rem] text-base"
+                            :title="primaryAction.kind === 'stop' ? 'Interromper a leitura' + (queueRemainingCount > 1 ? ' e limpar a fila' : '') : 'Atalho: Ctrl + Enter'">
+                            <span class="material-symbols-rounded text-xl">{{ primaryAction.icon }}</span>
+                            <span>{{ primaryAction.label }}</span>
+                        </button>
+                        <button v-if="queuePauseAction" type="button" @click="toggleQueuePause"
+                            class="btn-secondary queue-pause-btn min-h-[3rem]"
+                            :class="queuePauseAction.accent ? 'queue-pause-btn-accent' : ''"
+                            :disabled="queuePauseAction.disabled"
+                            :title="queuePauseAction.title"
+                            :aria-label="queuePauseAction.title">
+                            <span class="material-symbols-rounded text-xl">{{ queuePauseAction.icon }}</span>
+                            <span>{{ queuePauseAction.label }}</span>
+                        </button>
+                    </div>
                 </section>
 
                 <section class="flex flex-col gap-2">
