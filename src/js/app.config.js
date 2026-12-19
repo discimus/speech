@@ -46,6 +46,7 @@ const appConfig = {
             statusMessage: "",
             theme: localStorage.getItem('speech_theme') || 'light',
             compact: localStorage.getItem('speech_compact') === 'true',
+            ignoreLinks: localStorage.getItem('speech_ignore_links') !== 'false',
             favoriteTags: JSON.parse(localStorage.getItem('speech_fav_tags')) || [],
             favoriteVoices: JSON.parse(localStorage.getItem('speech_fav_voices')) || [],
             focusSpeak: localStorage.getItem('speech_focus_speak') === 'true',
@@ -273,6 +274,9 @@ const appConfig = {
         },
         speed(val) {
             localStorage.setItem('speech_speed', val)
+        },
+        ignoreLinks(val) {
+            localStorage.setItem('speech_ignore_links', val)
         },
         outputPolicy(val) {
             localStorage.setItem('speech_output_policy', val)
@@ -551,6 +555,10 @@ const appConfig = {
             this.compact = !this.compact
             localStorage.setItem('speech_compact', this.compact)
             this.applyCompact()
+        },
+        toggleIgnoreLinks() {
+            this.ignoreLinks = !this.ignoreLinks
+            localStorage.setItem('speech_ignore_links', this.ignoreLinks)
         },
         applyCompact() {
             if (this.compact) {

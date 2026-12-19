@@ -57,6 +57,11 @@ Ações explícitas abaixo do texto: **Ler agora** inicia/interrompe a leitura i
 a fila atual); **Adicionar à fila** acrescenta o conteúdo ao final sem interromper o que está
 tocando (se a fila estiver vazia, começa imediatamente). Não há mais modo pré-selecionado.
 
+- **Ignorar links e URLs:** ativo por padrão e configurável em Configurações (persistido em
+  `localStorage`). Antes de falar, remove URLs soltas (`http`, `https`, `www`, domínios), autolinks e
+  destinos de links Markdown/HTML, mantendo o texto visível do link (e a descrição de imagens); e-mails
+  comuns, decimais e abreviações são preservados. A limpeza acontece antes da divisão em trechos e
+  vale para Ler agora, Adicionar à fila e auto-focar; o texto original da caixa permanece intacto.
 - **Duplicados:** textos com o mesmo conteúdo falado (ignorando diferenças de maiúsculas/minúsculas
   e espaços extras, mas preservando acentos e pontuação) são ignorados enquanto estão pendentes,
   tocando ou com falha. Um texto já concluído pode ser adicionado novamente. O motivo é informado

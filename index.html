@@ -87,6 +87,17 @@
 
                         <hr class="t-border-light">
 
+                        <div class="setting-row">
+                            <div class="flex flex-col gap-0.5 min-w-0">
+                                <span id="ignore-links-label" class="text-sm font-semibold t-text-label">Ignorar links e URLs</span>
+                                <span class="text-xs t-text-muted font-medium">Remove URLs e destinos de links antes de falar, mantendo o texto visível.</span>
+                            </div>
+                            <button type="button" role="switch" class="switch" aria-labelledby="ignore-links-label"
+                                :aria-checked="ignoreLinks ? 'true' : 'false'" @click="toggleIgnoreLinks"></button>
+                        </div>
+
+                        <hr class="t-border-light">
+
                         <details class="disclosure">
                             <summary>
                                 <span class="material-symbols-rounded t-icon-accent text-lg">headphones</span>

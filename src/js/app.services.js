@@ -3,11 +3,16 @@ import { splitSpeechChunks } from "./app.speech-chunker.js"
 import { OUTPUT_DEFAULT_WAIT_SECONDS, OUTPUT_POLICY, PLAYBACK } from "./app.constants.js"
 import { normalizeSpeechContent } from "./app.text.js"
 import { segmentTextForSpeech } from "./app.text-segmenter.js"
+import { stripLinksForSpeech } from "./app.links.js"
 import { contentQueue, createContentFingerprint } from "./app.content-queue.js"
 
 function speechPartsFor(app, rawText) {
-    if (!app || !app.splitSegments) return [String(rawText ?? "")]
-    return segmentTextForSpeech(rawText)
+    let text = String(rawText ?? "")
+    if (!app || app.ignoreLinks !== false) {
+        text = stripLinksForSpeech(text)
+    }
+    if (!app || !app.splitSegments) return [text]
+    return segmentTextForSpeech(text)
 }
 
 function wantsQueue(app, options) {

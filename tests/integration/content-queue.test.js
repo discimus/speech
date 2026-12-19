@@ -301,8 +301,18 @@ test("rewinding clears errors on later items and retries them", async t => {
 })
 
 test("rewinding while paused prepares the order and waits for resume", async t => {
-    const h = createHarness()
+    const synth = new FakeSpeechSynthesis()
+    const h = createHarness({ synth })
     t.after(h.dispose)
+
+    let hangPending = true
+    synth.behavior = entry => {
+        if (!entry.probe && entry.text === "Pendente 1." && hangPending) {
+            hangPending = false
+            return "hang"
+        }
+        return "ok"
+    }
 
     const first = h.queue.enqueue("Base.")
     await waitQueueFinished(h, 1)
