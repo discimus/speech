@@ -727,11 +727,47 @@ input[type="range"]::-moz-range-thumb {
 }
 
 @media (min-width: 1024px) {
+    body {
+        height: 100dvh;
+        overflow: hidden;
+    }
+
+    #app {
+        height: 100%;
+        max-height: 100%;
+    }
+
+    #app > .container {
+        height: 100%;
+        min-height: 0;
+    }
+
+    .container > header {
+        flex: 0 0 auto;
+    }
+
     .queue-layout {
+        flex: 1 1 auto;
+        min-height: 0;
         display: grid;
         grid-template-columns: minmax(17rem, 20rem) minmax(0, 1fr);
-        align-items: start;
+        grid-template-rows: minmax(0, 1fr);
+        align-items: stretch;
         gap: 1rem;
+    }
+
+    .queue-layout > main {
+        height: 100%;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .queue-panel-docked {
+        position: static;
+        top: auto;
+        height: 100%;
+        max-height: none;
     }
 }
 
@@ -756,10 +792,12 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .queue-panel-docked {
-    position: sticky;
-    top: 2rem;
-    max-height: calc(100dvh - 4rem);
+    min-height: 0;
     overflow: hidden;
+}
+
+.queue-panel > * {
+    flex-shrink: 0;
 }
 
 .queue-panel-sheet {
@@ -769,6 +807,9 @@ input[type="range"]::-moz-range-thumb {
     left: 0;
     z-index: 60;
     width: min(20rem, calc(100vw - 2.5rem));
+    height: 100dvh;
+    max-height: 100dvh;
+    min-height: 0;
     padding: 1rem;
     border-radius: 0 1.5rem 1.5rem 0;
     box-shadow: var(--md-sheet-shadow);
@@ -804,14 +845,19 @@ body.queue-sheet-open {
 
 @media (min-width: 1024px) {
     body.queue-sheet-open {
-        overflow: auto;
+        overflow: hidden;
     }
 }
 
 .queue-list {
-    flex: 1 1 auto;
+    flex: 1 1 0;
     min-height: 0;
+    overflow-y: auto;
     overscroll-behavior: contain;
+}
+
+.queue-list > li {
+    flex: 0 0 auto;
 }
 
 .queue-toolbar-btn {
@@ -917,7 +963,6 @@ body.queue-sheet-open {
 .compact .material-symbols-rounded.text-lg { font-size: 1rem !important; }
 .compact .material-symbols-rounded.text-xl { font-size: 1.125rem !important; }
 .compact .queue-panel { padding: 0.625rem; }
-.compact .queue-panel-docked { top: 0.5rem; max-height: calc(100dvh - 1rem); }
 .compact .queue-panel-sheet { padding: 0.75rem; width: min(18rem, calc(100vw - 2rem)); }
 .compact .queue-toolbar-btn { min-height: 1.75rem; padding: 0.25rem 0.5rem; font-size: 0.625rem; }
 .compact .queue-item-action { width: 2rem; height: 2rem; }
