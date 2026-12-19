@@ -76,8 +76,7 @@ interromper a leitura atual. Se nada estiver tocando, o item começa imediatamen
   visuais de PDF são unidas, parágrafos, títulos e itens de lista viram trechos independentes,
   abreviações/decimais/URLs são respeitados e palavras hifenizadas são reconstruídas. No modo fila os
   trechos entram no fim; no modo "Ler agora" a fila é substituída e os trechos tocam em sequência;
-  duplicados são ignorados por trecho. Desativa automaticamente após 5 min sem interação (sem limpar
-  a fila) e pode ser alternado manualmente.
+  duplicados são ignorados por trecho. Permanece no estado salvo até ser alternado manualmente.
 - **Parar:** interrompe a reprodução e limpa a fila ("Parar tudo" quando há mais de um item).
 - **Desligar o modo fila:** afeta apenas novas adições; itens já na fila continuam até terminar ou
   serem limpos. Falar em modo imediato substitui a fila atual.

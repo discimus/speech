@@ -580,11 +580,6 @@ const appConfig = {
         toggleSplitSegments() {
             this.splitSegments = !this.splitSegments
             localStorage.setItem('speech_split_segments', this.splitSegments)
-            if (this.splitSegments) {
-                this._markUserActivity(true)
-            } else {
-                this._clearIdleNotice()
-            }
         },
         _clearIdleNotice() {
             clearTimeout(this._noticeTimer)
@@ -637,26 +632,19 @@ const appConfig = {
             return Number(localStorage.getItem(FOCUS_SPEAK_ACTIVITY_KEY)) || 0
         },
         _checkFocusSpeakIdle() {
-            if (!this.focusSpeak && !this.splitSegments) return
-            // Speaking counts as usage and must not turn auto-speak or splitting off mid-playback.
+            if (!this.focusSpeak) return
+            // Speaking counts as usage and must not turn auto-speak off mid-playback.
             if (services.isSpeechActive()) {
                 this._markUserActivity(true)
                 return
             }
             const last = this._lastActivityAt()
             if (last > 0 && Date.now() - last >= FOCUS_SPEAK_IDLE_MS) {
-                const disableFocus = this.focusSpeak
-                const disableSplit = this.splitSegments
-                if (disableFocus) this._disableFocusSpeakByIdle({ silent: disableSplit })
-                if (disableSplit) this._disableSplitSegmentsByIdle({ silent: disableFocus })
-                if (disableFocus && disableSplit) {
-                    this._showIdleNotice('Ler ao focar e a divisão em trechos foram desativados após 5 min sem interação')
-                }
+                this._disableFocusSpeakByIdle()
             }
         },
-        _disableFocusSpeakByIdle(options = {}) {
+        _disableFocusSpeakByIdle() {
             if (!this.focusSpeak) return
-            const silent = Boolean(options && options.silent)
             this.focusSpeak = false
             localStorage.setItem('speech_focus_speak', 'false')
             this.applyFocusSpeak()
@@ -664,14 +652,7 @@ const appConfig = {
             // and any clipboard read still pending. Manual toggling preserves both.
             services.clearAllQueuedContent()
             services.invalidateFocusClipboard()
-            if (!silent) this._showIdleNotice('Ler ao focar foi desativado após 5 min sem interação')
-        },
-        _disableSplitSegmentsByIdle(options = {}) {
-            if (!this.splitSegments) return
-            const silent = Boolean(options && options.silent)
-            this.splitSegments = false
-            localStorage.setItem('speech_split_segments', 'false')
-            if (!silent) this._showIdleNotice('A divisão em trechos foi desativada após 5 min sem interação')
+            this._showIdleNotice('Ler ao focar foi desativado após 5 min sem interação')
         },
         _onKeyDown(e) {
             if (this.queueSheetOpen) {

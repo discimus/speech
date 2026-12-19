@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { createHarness, delay, waitFor } from "../helpers/fakes.js"
+import { createHarness, waitFor } from "../helpers/fakes.js"
 
 async function waitQueueFinished(h, count) {
     await waitFor(
@@ -127,7 +127,7 @@ test("split mode focus clipboard applies the same segmentation to clipboard read
     assert.deepEqual(h.synth.completed, ["Linha visual um continuação.", "Outro parágrafo."])
 })
 
-test("split toggle is persisted and auto-disables after idle without clearing the queue", async t => {
+test("split toggle stays enabled after idle without affecting the queue", async t => {
     const h = createHarness()
     t.after(() => {
         clearTimeout(h.app._noticeTimer)
@@ -135,6 +135,7 @@ test("split toggle is persisted and auto-disables after idle without clearing th
     })
     Object.assign(h.app, h.appConfig.methods)
     h.services.app = h.app
+    h.storage.set("speech_split_segments", "true")
     h.app.splitSegments = true
     h.queue.enqueue("Texto na fila.")
     await waitQueueFinished(h, 1)
@@ -142,9 +143,9 @@ test("split toggle is persisted and auto-disables after idle without clearing th
 
     h.app._checkFocusSpeakIdle()
 
-    assert.equal(h.app.splitSegments, false)
-    assert.equal(h.storage.get("speech_split_segments"), "false")
-    assert.match(h.app.idleNoticeText, /divisão em trechos/i)
+    assert.equal(h.app.splitSegments, true)
+    assert.equal(h.storage.get("speech_split_segments"), "true")
+    assert.ok(!h.app.idleNoticeText)
     assert.equal(h.app.queueItems.length, 1)
 })
 
@@ -166,7 +167,7 @@ test("manual split toggle persists state and preserves queue", t => {
     assert.equal(h.app.queueItems.length, 1)
 })
 
-test("split and focus-speak disable together after idle with a combined notice", async t => {
+test("focus-speak still auto-disables after idle while split mode remains enabled", async t => {
     const h = createHarness()
     t.after(() => {
         clearTimeout(h.app._noticeTimer)
@@ -175,6 +176,7 @@ test("split and focus-speak disable together after idle with a combined notice",
     Object.assign(h.app, h.appConfig.methods)
     h.services.app = h.app
     h.app.focusSpeak = true
+    h.storage.set("speech_split_segments", "true")
     h.app.splitSegments = true
     h.queue.enqueue("Conteúdo.")
     await waitQueueFinished(h, 1)
@@ -183,31 +185,11 @@ test("split and focus-speak disable together after idle with a combined notice",
     h.app._checkFocusSpeakIdle()
 
     assert.equal(h.app.focusSpeak, false)
-    assert.equal(h.app.splitSegments, false)
-    assert.equal(h.app.queueItems.length, 0)
-    assert.match(h.app.idleNoticeText, /Ler ao focar e a divisão em trechos/i)
-})
-
-test("speaking activity prevents split mode from auto-disabling", async t => {
-    const h = createHarness()
-    t.after(() => {
-        clearTimeout(h.app._noticeTimer)
-        h.dispose()
-    })
-    Object.assign(h.app, h.appConfig.methods)
-    h.services.app = h.app
-    h.app.splitSegments = true
-    h.synth.behavior = entry => (entry.probe ? "ok" : "hang")
-    h.queue.enqueue("Fala longa.")
-    await waitFor(() => h.engine.playbackState === "speaking")
-    h.storage.set("speech_focus_speak_last_activity", String(Date.now() - 6 * 60 * 1000))
-
-    h.app._checkFocusSpeakIdle()
-    await delay(20)
-
     assert.equal(h.app.splitSegments, true)
-    assert.ok(Number(h.storage.get("speech_focus_speak_last_activity")) > Date.now() - 10000)
-    h.services.abort()
+    assert.equal(h.storage.get("speech_split_segments"), "true")
+    assert.equal(h.app.queueItems.length, 0)
+    assert.match(h.app.idleNoticeText, /Ler ao focar foi desativado/i)
+    assert.doesNotMatch(h.app.idleNoticeText, /divisão em trechos/i)
 })
 
 test("split toggle starts disabled by default and restores persisted state", t => {

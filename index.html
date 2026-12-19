@@ -41,7 +41,7 @@
                         :class="splitSegments ? 'btn-toggle-on' : ''"
                         :aria-pressed="splitSegments ? 'true' : 'false'"
                         aria-label="Dividir texto em trechos"
-                        :title="splitSegments ? 'Dividir texto em trechos: ligado (desativa após 5 min sem interação)' : 'Dividir texto em trechos: desligado'">
+                        :title="splitSegments ? 'Dividir texto em trechos: ligado' : 'Dividir texto em trechos: desligado'">
                         <span class="material-symbols-rounded text-xl">{{ splitSegments ? 'segment' : 'subject' }}</span>
                     </button>
                     <button type="button" @click="toggleFocusSpeak" class="btn-ghost icon-only"
@@ -527,7 +527,7 @@
                         </div>
                         <p class="text-xs t-text-muted flex items-center gap-1.5 px-1">
                             <span class="material-symbols-rounded text-sm select-none">info</span>
-                            <span>Ler ao focar e dividir texto em trechos desativam automaticamente após 5 min sem interação.</span>
+                            <span>Ler ao focar desativa automaticamente após 5 min sem interação.</span>
                         </p>
                         <button type="button" @click="showShortcuts = false" class="btn-primary self-end px-5">
                             Fechar
