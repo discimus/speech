@@ -49,10 +49,18 @@ test("joins lines ending with conjunctions, prepositions or commas", () => {
     ])
 })
 
-test("identifies headings and numbered sections as independent segments", () => {
+test("splits a segment whenever the next line starts with an uppercase letter", () => {
+    assert.deepEqual(segmentTextForSpeech("Linha sem pontuação\nPróxima linha com maiúscula."), [
+        "Linha sem pontuação",
+        "Próxima linha com maiúscula."
+    ])
     assert.deepEqual(segmentTextForSpeech("Introdução\nOs sistemas distribuídos permitem"), [
         "Introdução",
         "Os sistemas distribuídos permitem"
+    ])
+    assert.deepEqual(segmentTextForSpeech("TÍTULO QUALQUER\nParágrafo com início em maiúscula."), [
+        "TÍTULO QUALQUER",
+        "Parágrafo com início em maiúscula."
     ])
     assert.deepEqual(segmentTextForSpeech("1. Arquitetura de Software\nOs sistemas distribuídos permitem"), [
         "1. Arquitetura de Software",
@@ -65,6 +73,18 @@ test("identifies headings and numbered sections as independent segments", () => 
     assert.deepEqual(segmentTextForSpeech("Considerações finais\nEste trabalho apresentou resultados."), [
         "Considerações finais",
         "Este trabalho apresentou resultados."
+    ])
+})
+
+test("uppercase split keeps safe continuation exceptions joined", () => {
+    assert.deepEqual(segmentTextForSpeech("O sistema foi desenvolvido por\nJoão Silva."), [
+        "O sistema foi desenvolvido por João Silva."
+    ])
+    assert.deepEqual(segmentTextForSpeech("Os itens são: maçã, pera,\nBanana."), [
+        "Os itens são: maçã, pera, Banana."
+    ])
+    assert.deepEqual(segmentTextForSpeech("O projeto depende de\nOutra equipe."), [
+        "O projeto depende de Outra equipe."
     ])
 })
 

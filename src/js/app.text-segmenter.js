@@ -17,14 +17,6 @@ const CONTINUATION_WORDS = new Set([
     "by", "as", "the", "an"
 ])
 
-const TITLE_CONNECTORS = new Set([
-    "de", "da", "do", "das", "dos", "e", "em", "no", "na", "nos", "nas", "para", "por",
-    "com", "sem", "sob", "sobre", "entre", "a", "o", "as", "os", "um", "uma", "uns",
-    "umas", "the", "of", "and", "or", "in", "on", "at", "to", "for", "with", "from", "by"
-])
-
-const SECTION_HEADING_RE = /^(?:introdução|conclusão|considerações finais|referências(?: bibliográficas)?|sumário|resumo|abstract|objetivos?|metodologia|materiais e métodos|resultados|discussão|desenvolvimento|apêndice|anexo)(?:\s*:)?$/iu
-const NUMBERED_HEADING_RE = /^\d+(?:\.\d+)*\.?\s+\S/u
 const LIST_ITEM_RE = /^(?:[-•*–—]\s+|[a-zA-Z]\)\s+|\d+[.)]\s+)\S?/u
 
 function stripLeadingFormatting(line) {
@@ -96,43 +88,12 @@ function isListStart(line) {
     return /^(?:[-•*–—]\s+|[a-zA-Z]\)\s+)\S/u.test(trimmed)
 }
 
-function analyzeLine(line, context) {
+function analyzeLine(line) {
     const trimmed = String(line || "").trim()
-    const headingCandidate = trimmed.replace(/[:;]$/u, "")
-    const words = headingCandidate.split(/\s+/u).filter(Boolean)
-    const letters = headingCandidate.match(/\p{L}/gu) || []
-    const terminal = hasSentenceEnd(trimmed)
-    const listItem = isListStart(trimmed)
-    const numbered = NUMBERED_HEADING_RE.test(headingCandidate)
-    const knownSection = SECTION_HEADING_RE.test(headingCandidate)
-    const normalizedWords = headingCandidate
-        .split(/\s+/u)
-        .map(word => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""))
-        .filter(word => word && /\p{L}/u.test(word))
-    const significantWords = normalizedWords.filter(word => !TITLE_CONNECTORS.has(word.toLowerCase()))
-    const capitalizedSignificant = significantWords.filter(word => /^\p{Lu}/u.test(word))
-    const titleCase = significantWords.length > 0 &&
-        capitalizedSignificant.length > 0 &&
-        capitalizedSignificant.length / significantWords.length >= 0.6
-    const letterText = letters.join("")
-    const allCaps = letters.length >= 2 &&
-        letterText === letterText.toUpperCase() &&
-        letterText !== letterText.toLowerCase()
-    const shortEnough = words.length > 0 && words.length <= 10
-    const nextLine = context.nextLine || ""
-    const titleHasContext = context.blankAfter ||
-        !context.nextLine ||
-        startsWithUppercase(nextLine) ||
-        listItem
-    const heading = shortEnough &&
-        !terminal &&
-        !endsWithAbbreviation(trimmed) &&
-        (numbered || knownSection || allCaps || (titleCase && titleHasContext))
-
     return {
-        heading,
-        listItem,
-        terminal,
+        listItem: isListStart(trimmed),
+        terminal: hasSentenceEnd(trimmed),
+        abbreviation: endsWithAbbreviation(trimmed),
         continuation: endsWithContinuation(trimmed),
         hyphenation: endsWithHyphenation(trimmed)
     }
@@ -146,14 +107,11 @@ function decideJoin(prevLine, nextLine, prevInfo, nextInfo) {
     if (prevInfo.hyphenation && startsWithLowercase(nextLine)) return "hyphen"
     if (lineStartsNewReference(nextLine)) return "split"
     if (nextInfo.listItem) return "split"
-    if (prevInfo.heading) return "split"
-    if (nextInfo.heading) return "split"
     if (prevInfo.terminal) return "split"
     if (prevInfo.continuation) return "space"
+    if (prevInfo.abbreviation) return "space"
     if (startsWithLowercase(nextLine)) return "space"
-    if (prevInfo.listItem) {
-        return startsWithUppercase(nextLine) ? "split" : "space"
-    }
+    if (startsWithUppercase(nextLine)) return "split"
     return "space"
 }
 
@@ -182,20 +140,7 @@ function segmentTextForSpeech(rawText) {
             continue
         }
 
-        const blankBefore = index === 0 || !lines[index - 1].trim()
-        const blankAfter = index === lines.length - 1 || !lines[index + 1].trim()
-        let nextNonBlank = null
-        for (let next = index + 1; next < lines.length; next++) {
-            if (lines[next].trim()) {
-                nextNonBlank = lines[next].trim()
-                break
-            }
-        }
-        const info = analyzeLine(trimmed, {
-            blankBefore,
-            blankAfter,
-            nextLine: nextNonBlank
-        })
+        const info = analyzeLine(trimmed)
 
         if (!current) {
             current = trimmed

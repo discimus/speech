@@ -82,8 +82,11 @@ tocando (se a fila estiver vazia, começa imediatamente). Não há mais modo pr�
   enquanto a fila está pausada aguardam. Parar, fala imediata e reset limpam a pausa.
 - **Dividir texto em trechos:** botão no cabeçalho (persistido em `localStorage`). Quando ativo, o texto
   enviado manualmente e o clipboard lido pelo auto-focar passam por segmentação inteligente: quebras
-  visuais de PDF são unidas, parágrafos, títulos e itens de lista viram trechos independentes,
-  abreviações/decimais/URLs são respeitados e palavras hifenizadas são reconstruídas. Com
+  visuais de PDF são unidas; uma linha seguida por outra iniciada em maiúscula gera um novo trecho
+  (exceto após vírgula, conectivos/preposições, abreviações, endereços ou hifenização), e títulos não
+  têm tratamento especial — viram segmentos separados pela regra normal de caixa alta/quebra. Itens de
+  lista também viram trechos independentes; abreviações/decimais/URLs são respeitados e palavras
+  hifenizadas são reconstruídas. Com
   "Adicionar à fila" os trechos entram no fim; com "Ler agora" a fila é substituída e os trechos
   tocam em sequência; duplicados são ignorados por trecho. Permanece no estado salvo até ser
   alternado manualmente.
