@@ -608,10 +608,12 @@ const services = {
     unsubscribeOutput: null,
     _lastFocusClipboardFingerprint: null,
     _focusClipboardPending: false,
+    _focusClipboardGeneration: 0,
     useApp(app) {
         this.app = app
         this._lastFocusClipboardFingerprint = null
         this._focusClipboardPending = false
+        this._focusClipboardGeneration++
         speechEngine.useApp(app)
         speechEngine.useMonitor(outputMonitor)
         contentQueue.useApp(app, speechEngine)
@@ -789,6 +791,13 @@ const services = {
     clearQueuedContent() {
         contentQueue.clearQueued()
     },
+    clearAllQueuedContent() {
+        contentQueue.reset()
+    },
+    invalidateFocusClipboard() {
+        this._focusClipboardGeneration++
+        this._focusClipboardPending = false
+    },
     async speechAsync() {
         const self = this.app
 
@@ -819,6 +828,7 @@ const services = {
             return { ok: false, reason: "unavailable" }
         }
 
+        const generation = this._focusClipboardGeneration
         this._focusClipboardPending = true
         try {
             let temp
@@ -829,10 +839,14 @@ const services = {
                 return { ok: false, reason: "clipboard-error" }
             }
 
-            self.speechContent = temp
+            if (generation !== this._focusClipboardGeneration) {
+                return { ok: false, reason: "stale" }
+            }
+
             const fingerprint = createContentFingerprint(temp)
             // Auto-speak ignores the same clipboard until it changes, even after the
-            // item has already finished playing.
+            // item has already finished playing. Check before touching speechContent so
+            // an ignored clipboard cannot overwrite text supplied by the user.
             if (fingerprint === this._lastFocusClipboardFingerprint) {
                 const duplicate = contentQueue.items.find(item => item.fingerprint === fingerprint)
                 return {
@@ -844,9 +858,13 @@ const services = {
             }
             this._lastFocusClipboardFingerprint = fingerprint
 
-            return contentQueue.enqueue(temp)
+            const result = contentQueue.enqueue(temp)
+            if (result && result.ok) self.speechContent = temp
+            return result
         } finally {
-            this._focusClipboardPending = false
+            if (generation === this._focusClipboardGeneration) {
+                this._focusClipboardPending = false
+            }
         }
     },
     isSpeechActive() {

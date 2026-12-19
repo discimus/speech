@@ -69,8 +69,10 @@ interromper a leitura atual. Se nada estiver tocando, o item começa imediatamen
   serem limpos. Falar em modo imediato substitui a fila atual.
 - **Auto-falar ao focar:** lê a área de transferência e empilha o conteúdo na fila (independentemente do
   modo fila), sem interromper a fala atual. O mesmo conteúdo repetido é ignorado, inclusive depois de
-  já ter sido concluído, até que a área de transferência mude. Falar manualmente em modo imediato
-  continua substituindo a fila.
+  já ter sido concluído, até que a área de transferência mude; esse conteúdo ignorado não sobrescreve
+  o texto digitado. Ao ser desativado automaticamente após 5 min sem interação, a fila é limpa e
+  leituras de clipboard ainda pendentes são descartadas. Desativar manualmente (F2/botão) preserva a
+  fila e o texto atual. Falar manualmente em modo imediato continua substituindo a fila.
 - A fila e o texto em edição vivem apenas em memória: nenhum conteúdo enviado para
   leitura é persistido e nada sobrevive a recarregar a página.
 - **Atalho:** Ctrl+Enter executa a ação principal (ler, adicionar à fila ou parar).

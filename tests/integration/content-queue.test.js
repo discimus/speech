@@ -280,6 +280,107 @@ test("focus clipboard enqueues content even when queue mode is off and does not 
     assert.deepEqual(h.synth.completed, ["Ambiental.", "Novo foco."])
 })
 
+test("automatic focus-speak shutdown clears the queue and preserves the typed text", async t => {
+    const h = createHarness()
+    t.after(() => {
+        clearTimeout(h.app._noticeTimer)
+        h.dispose()
+    })
+    Object.assign(h.app, h.appConfig.methods)
+    h.services.app = h.app
+    h.app.focusSpeak = true
+    h.app.speechContent = "Texto fornecido."
+
+    h.queue.enqueue("Texto antigo em cache.")
+    await waitQueueFinished(h, 1)
+    assert.equal(h.app.queueItems.length, 1)
+
+    h.app._disableFocusSpeakByIdle()
+
+    assert.equal(h.app.focusSpeak, false)
+    assert.equal(h.app.queueItems.length, 0)
+    assert.equal(h.app.speechContent, "Texto fornecido.")
+})
+
+test("manual focus-speak shutdown preserves the queue and typed text", async t => {
+    const h = createHarness()
+    t.after(h.dispose)
+    Object.assign(h.app, h.appConfig.methods)
+    h.services.app = h.app
+    h.app.focusSpeak = true
+    h.app.speechContent = "Texto fornecido."
+
+    h.queue.enqueue("Texto na fila.")
+    h.app.toggleFocusSpeak()
+
+    assert.equal(h.app.focusSpeak, false)
+    assert.equal(h.app.queueItems.length, 1)
+    assert.equal(h.app.speechContent, "Texto fornecido.")
+})
+
+test("ignored focus clipboard does not overwrite typed text or come back after automatic shutdown", async t => {
+    const clipboard = { text: "Clipboard antigo.", readText() { return Promise.resolve(this.text) } }
+    const h = createHarness({ clipboard })
+    t.after(() => {
+        clearTimeout(h.app._noticeTimer)
+        h.dispose()
+    })
+    Object.assign(h.app, h.appConfig.methods)
+    h.services.app = h.app
+    h.app.focusSpeak = true
+
+    const first = await h.services.speakFromClipboard()
+    assert.equal(first.ok, true)
+    assert.equal(h.app.speechContent, "Clipboard antigo.")
+    await waitQueueFinished(h, 1)
+
+    h.app.speechContent = "Texto fornecido."
+    const duplicate = await h.services.speakFromClipboard()
+    assert.equal(duplicate.ok, false)
+    assert.equal(duplicate.reason, "duplicate")
+    assert.equal(h.app.speechContent, "Texto fornecido.")
+
+    h.app._disableFocusSpeakByIdle()
+    assert.equal(h.app.queueItems.length, 0)
+
+    h.app.toggleFocusSpeak()
+    const afterReenable = await h.services.speakFromClipboard()
+    assert.equal(afterReenable.ok, false)
+    assert.equal(afterReenable.reason, "duplicate")
+    assert.equal(h.app.speechContent, "Texto fornecido.")
+    assert.equal(h.app.queueItems.length, 0)
+    await delay(40)
+    assert.deepEqual(h.synth.completed, ["Clipboard antigo."])
+})
+
+test("automatic focus-speak shutdown discards a clipboard read that is still pending", async t => {
+    let resolveRead
+    const clipboard = {
+        readText() {
+            return new Promise(resolve => { resolveRead = resolve })
+        }
+    }
+    const h = createHarness({ clipboard })
+    t.after(() => {
+        clearTimeout(h.app._noticeTimer)
+        h.dispose()
+    })
+    Object.assign(h.app, h.appConfig.methods)
+    h.services.app = h.app
+    h.app.focusSpeak = true
+    h.app.speechContent = "Texto fornecido."
+
+    const pending = h.services.speakFromClipboard()
+    h.app._disableFocusSpeakByIdle()
+    resolveRead("Leitura antiga.")
+
+    const result = await pending
+    assert.equal(result.ok, false)
+    assert.equal(result.reason, "stale")
+    assert.equal(h.app.speechContent, "Texto fornecido.")
+    assert.equal(h.app.queueItems.length, 0)
+})
+
 test("services route submissions to the queue only when queue mode is on; immediate speech clears it", async t => {
     const h = createHarness()
     t.after(h.dispose)

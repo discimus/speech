@@ -506,6 +506,10 @@ const appConfig = {
             this.focusSpeak = false
             localStorage.setItem('speech_focus_speak', 'false')
             this.applyFocusSpeak()
+            // Automatic idle shutdown starts a fresh session: drop the queued content
+            // and any clipboard read still pending. Manual toggling preserves both.
+            services.clearAllQueuedContent()
+            services.invalidateFocusClipboard()
             this.focusSpeakIdleNotice = true
             clearTimeout(this._noticeTimer)
             this._noticeTimer = setTimeout(() => { this.focusSpeakIdleNotice = false }, 5000)
