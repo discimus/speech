@@ -915,6 +915,12 @@ const services = {
     markSpeechContentEdited() {
         this._clipboardSpeechContent = null
     },
+    isClipboardSpeechContentUnchanged() {
+        const app = this.app
+        return this._clipboardSpeechContent !== null &&
+            Boolean(app) &&
+            app.speechContent === this._clipboardSpeechContent
+    },
     clearClipboardSpeechContentIfUnchanged() {
         const app = this.app
         const clipboardContent = this._clipboardSpeechContent

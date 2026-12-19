@@ -302,7 +302,8 @@ const appConfig = {
     },
     methods: {
         async speakNow() {
-            const result = this.hasText
+            const useCurrentContent = this.hasText && !services.isClipboardSpeechContentUnchanged()
+            const result = useCurrentContent
                 ? services.speakCurrentContent({ enqueue: false })
                 : await services.speechAsync({ enqueue: false })
             this._handleQueueResult(result)
@@ -311,7 +312,8 @@ const appConfig = {
             services.markSpeechContentEdited()
         },
         async enqueueText() {
-            const result = this.hasText
+            const useCurrentContent = this.hasText && !services.isClipboardSpeechContentUnchanged()
+            const result = useCurrentContent
                 ? services.speakCurrentContent({ enqueue: true })
                 : await services.speechAsync({ enqueue: true })
             this._handleQueueResult(result)

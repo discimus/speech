@@ -608,6 +608,92 @@ test("automatic shutdown clears clipboard-injected text so Ler agora reads the c
     assert.deepEqual(h.synth.completed, ["Clipboard antigo.", "Clipboard novo."])
 })
 
+test("enqueueText reads fresh clipboard instead of unchanged clipboard-injected text", async t => {
+    const clipboard = { text: "Primeiro clipboard.", readText() { return Promise.resolve(this.text) } }
+    const h = createHarness({ clipboard })
+    t.after(() => {
+        clearTimeout(h.app._noticeTimer)
+        clearTimeout(h.app._queueFeedbackTimer)
+        h.dispose()
+    })
+    h.synth.behavior = entry => (entry.probe ? "ok" : "hang")
+    Object.assign(h.app, h.appConfig.methods)
+    h.services.app = h.app
+    h.app.focusSpeak = true
+    Object.defineProperty(h.app, "hasText", {
+        configurable: true,
+        get() { return this.speechContent.trim().length > 0 }
+    })
+
+    const first = await h.services.speakFromClipboard()
+    assert.equal(first.ok, true)
+    await waitFor(() => h.engine.playbackState === "speaking")
+
+    clipboard.text = "Segundo clipboard."
+    await h.app.enqueueText()
+    await waitFor(() => h.queue.items.length === 2, { message: "new clipboard item enqueued" })
+
+    assert.equal(h.app.speechContent, "Segundo clipboard.")
+    assert.deepEqual(Array.from(h.queue.items, item => item.text), [
+        "Primeiro clipboard.",
+        "Segundo clipboard."
+    ])
+    assert.equal(h.queue.items[0].status, "speaking")
+    assert.equal(h.queue.items[1].status, "pending")
+})
+
+test("speakNow reads fresh clipboard instead of unchanged clipboard-injected text", async t => {
+    const clipboard = { text: "Primeiro clipboard.", readText() { return Promise.resolve(this.text) } }
+    const h = createHarness({ clipboard })
+    t.after(() => {
+        clearTimeout(h.app._noticeTimer)
+        clearTimeout(h.app._queueFeedbackTimer)
+        h.dispose()
+    })
+    Object.assign(h.app, h.appConfig.methods)
+    h.services.app = h.app
+    h.app.focusSpeak = true
+    Object.defineProperty(h.app, "hasText", {
+        configurable: true,
+        get() { return this.speechContent.trim().length > 0 }
+    })
+
+    const first = await h.services.speakFromClipboard()
+    assert.equal(first.ok, true)
+    await waitQueueFinished(h, 1)
+
+    clipboard.text = "Segundo clipboard."
+    await h.app.speakNow()
+    await waitFor(() => h.synth.completed.includes("Segundo clipboard."), { message: "fresh clipboard spoken" })
+    assert.equal(h.app.speechContent, "Segundo clipboard.")
+    await delay(40)
+    assert.deepEqual(h.synth.completed, ["Primeiro clipboard.", "Segundo clipboard."])
+})
+
+test("typed text takes precedence over the clipboard when enqueueing", async t => {
+    const clipboard = { text: "Clipboard novo.", readText() { return Promise.resolve(this.text) } }
+    const h = createHarness({ clipboard })
+    t.after(() => {
+        clearTimeout(h.app._noticeTimer)
+        clearTimeout(h.app._queueFeedbackTimer)
+        h.dispose()
+    })
+    Object.assign(h.app, h.appConfig.methods)
+    h.services.app = h.app
+    h.app.speechContent = "Texto digitado."
+    h.app.markSpeechContentEdited()
+    Object.defineProperty(h.app, "hasText", {
+        configurable: true,
+        get() { return this.speechContent.trim().length > 0 }
+    })
+
+    await h.app.enqueueText()
+    await waitQueueFinished(h, 1)
+
+    assert.equal(h.app.speechContent, "Texto digitado.")
+    assert.deepEqual(h.synth.completed, ["Texto digitado."])
+})
+
 test("automatic shutdown preserves clipboard text edited by the user", async t => {
     const clipboard = { text: "Clipboard antigo.", readText() { return Promise.resolve(this.text) } }
     const h = createHarness({ clipboard })
