@@ -2,7 +2,57 @@ import { AUDIO_PROBE, AUDIO_WAIT_REASON, createAudioOutputMonitor } from "./app.
 import { splitSpeechChunks } from "./app.speech-chunker.js"
 import { OUTPUT_DEFAULT_WAIT_SECONDS, OUTPUT_POLICY, PLAYBACK } from "./app.constants.js"
 import { normalizeSpeechContent } from "./app.text.js"
+import { segmentTextForSpeech } from "./app.text-segmenter.js"
 import { contentQueue, createContentFingerprint } from "./app.content-queue.js"
+
+function speechPartsFor(app, rawText) {
+    if (!app || !app.splitSegments) return [String(rawText ?? "")]
+    return segmentTextForSpeech(rawText)
+}
+
+function enqueueSpeechParts(parts) {
+    if (!parts || parts.length === 0) return { ok: false, reason: "empty" }
+    if (parts.length === 1) return contentQueue.enqueue(parts[0])
+
+    const added = []
+    const duplicates = []
+    for (const part of parts) {
+        const result = contentQueue.enqueue(part)
+        if (result && result.ok) {
+            added.push(result)
+        } else if (result && result.reason === "duplicate") {
+            duplicates.push(result)
+        }
+    }
+
+    if (added.length === 0) {
+        const first = duplicates[0]
+        if (first) {
+            return {
+                ok: false,
+                reason: "duplicate",
+                status: first.status,
+                item: first.item,
+                batch: true,
+                added: 0,
+                duplicates: duplicates.length,
+                total: parts.length
+            }
+        }
+        return { ok: false, reason: "empty" }
+    }
+
+    return {
+        ok: true,
+        batch: true,
+        started: added.some(result => result.started),
+        item: added[0].item,
+        items: added.map(result => result.item),
+        added: added.length,
+        duplicates: duplicates.length,
+        total: parts.length
+    }
+}
 
 function sortTagsByFavorite(tags, favoriteTags) {
     const favs = tags.filter(t => favoriteTags.includes(t)).sort()
@@ -819,13 +869,37 @@ const services = {
             console.log(e)
         }
 
-        if (self.queueMode) return contentQueue.enqueue(self.speechContent)
+        const parts = speechPartsFor(self, self.speechContent)
+        if (self.queueMode) return enqueueSpeechParts(parts)
+        if (self.splitSegments) {
+            if (parts.length === 0) return { ok: false, reason: "empty" }
+            if (parts.length > 1) {
+                contentQueue.reset()
+                speechEngine.abort()
+                return enqueueSpeechParts(parts)
+            }
+            contentQueue.reset()
+            await speechEngine.speakText(normalizeSpeechContent(parts[0]))
+            return
+        }
         contentQueue.reset()
         await speechEngine.speakText(normalizeSpeechContent(self.speechContent))
     },
     speakCurrentContent() {
         const self = this.app
-        if (self.queueMode) return contentQueue.enqueue(self.speechContent)
+        const parts = speechPartsFor(self, self.speechContent)
+        if (self.queueMode) return enqueueSpeechParts(parts)
+        if (self.splitSegments) {
+            if (parts.length === 0) return { ok: false, reason: "empty" }
+            if (parts.length > 1) {
+                contentQueue.reset()
+                speechEngine.abort()
+                return enqueueSpeechParts(parts)
+            }
+            contentQueue.reset()
+            speechEngine.speakText(normalizeSpeechContent(parts[0]))
+            return
+        }
         contentQueue.reset()
         speechEngine.speakText(normalizeSpeechContent(self.speechContent))
     },
@@ -867,7 +941,8 @@ const services = {
             }
             this._lastFocusClipboardFingerprint = fingerprint
 
-            const result = contentQueue.enqueue(temp)
+            const parts = speechPartsFor(self, temp)
+            const result = enqueueSpeechParts(parts)
             if (result && result.ok) self.speechContent = temp
             return result
         } finally {

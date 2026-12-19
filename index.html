@@ -37,6 +37,13 @@
                         <span class="material-symbols-rounded text-xl">queue_music</span>
                         <span v-if="queueRemainingCount > 0" class="queue-toggle-badge">{{ queueRemainingCount }}</span>
                     </button>
+                    <button type="button" @click="toggleSplitSegments" class="btn-ghost icon-only"
+                        :class="splitSegments ? 'btn-toggle-on' : ''"
+                        :aria-pressed="splitSegments ? 'true' : 'false'"
+                        aria-label="Dividir texto em trechos"
+                        :title="splitSegments ? 'Dividir texto em trechos: ligado (desativa após 5 min sem interação)' : 'Dividir texto em trechos: desligado'">
+                        <span class="material-symbols-rounded text-xl">{{ splitSegments ? 'segment' : 'subject' }}</span>
+                    </button>
                     <button type="button" @click="toggleFocusSpeak" class="btn-ghost icon-only"
                         :class="focusSpeak ? 'btn-toggle-on' : ''"
                         :aria-pressed="focusSpeak ? 'true' : 'false'"
@@ -520,7 +527,7 @@
                         </div>
                         <p class="text-xs t-text-muted flex items-center gap-1.5 px-1">
                             <span class="material-symbols-rounded text-sm select-none">info</span>
-                            <span>Ler ao focar desativa automaticamente após 5 min sem interação.</span>
+                            <span>Ler ao focar e dividir texto em trechos desativam automaticamente após 5 min sem interação.</span>
                         </p>
                         <button type="button" @click="showShortcuts = false" class="btn-primary self-end px-5">
                             Fechar
@@ -532,12 +539,12 @@
 
         <!-- ── Auto-falar idle notice ── -->
         <Transition name="modal">
-            <div v-if="focusSpeakIdleNotice"
+            <div v-if="idleNoticeText"
                 class="fixed bottom-6 left-6 z-50 max-w-xs flex items-center gap-2.5 px-4 py-3 rounded-xl border t-border-light t-bg-surface t-shadow-card text-sm font-semibold t-text-label"
                 role="status"
                 aria-live="polite">
                 <span class="material-symbols-rounded text-xl t-icon-muted select-none">hearing_disabled</span>
-                <span>Ler ao focar foi desativado após 5 min sem interação</span>
+                <span>{{ idleNoticeText }}</span>
             </div>
         </Transition>
 

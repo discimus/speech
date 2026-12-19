@@ -49,7 +49,8 @@ const appConfig = {
             favoriteTags: JSON.parse(localStorage.getItem('speech_fav_tags')) || [],
             favoriteVoices: JSON.parse(localStorage.getItem('speech_fav_voices')) || [],
             focusSpeak: localStorage.getItem('speech_focus_speak') === 'true',
-            focusSpeakIdleNotice: false,
+            splitSegments: localStorage.getItem('speech_split_segments') === 'true',
+            idleNoticeText: '',
             queueMode: localStorage.getItem('speech_queue_mode') === 'true',
             queueItems: [],
             queuePaused: false,
@@ -305,6 +306,16 @@ const appConfig = {
         _handleQueueResult(result) {
             if (!result || typeof result.ok !== 'boolean') return
             if (result.ok) {
+                if (result.batch) {
+                    let message = result.started
+                        ? (result.added === 1 ? 'Reproduzindo o trecho.' : `${result.added} trechos adicionados — reproduzindo o primeiro.`)
+                        : (result.added === 1 ? 'Trecho adicionado à fila.' : `${result.added} trechos adicionados à fila.`)
+                    if (result.duplicates > 0) {
+                        message += ` ${result.duplicates} duplicado(s) ignorado(s).`
+                    }
+                    this.showQueueFeedback(message, 'success')
+                    return
+                }
                 this.showQueueFeedback(
                     result.started ? 'Reproduzindo o texto.' : 'Texto adicionado à fila.',
                     'success'
@@ -312,6 +323,13 @@ const appConfig = {
                 return
             }
             if (result.reason === 'duplicate') {
+                if (result.batch) {
+                    this.showQueueFeedback(
+                        `${result.duplicates} trecho(s) já estavam na fila; nada novo adicionado.`,
+                        'warning'
+                    )
+                    return
+                }
                 const messages = {
                     speaking: 'Este texto já está sendo lido.',
                     pending: 'Este texto já está na fila.',
@@ -553,12 +571,30 @@ const appConfig = {
             if (this.focusSpeak) {
                 this._markUserActivity(true)
             } else {
-                clearTimeout(this._noticeTimer)
-                this.focusSpeakIdleNotice = false
+                this._clearIdleNotice()
             }
         },
         applyFocusSpeak() {
             // just stores the flag; the listener checks it at runtime
+        },
+        toggleSplitSegments() {
+            this.splitSegments = !this.splitSegments
+            localStorage.setItem('speech_split_segments', this.splitSegments)
+            if (this.splitSegments) {
+                this._markUserActivity(true)
+            } else {
+                this._clearIdleNotice()
+            }
+        },
+        _clearIdleNotice() {
+            clearTimeout(this._noticeTimer)
+            this._noticeTimer = null
+            this.idleNoticeText = ''
+        },
+        _showIdleNotice(message) {
+            this.idleNoticeText = message
+            clearTimeout(this._noticeTimer)
+            this._noticeTimer = setTimeout(() => { this.idleNoticeText = '' }, 5000)
         },
         _initFocusSpeakIdle() {
             this._noticeTimer = null
@@ -601,19 +637,26 @@ const appConfig = {
             return Number(localStorage.getItem(FOCUS_SPEAK_ACTIVITY_KEY)) || 0
         },
         _checkFocusSpeakIdle() {
-            if (!this.focusSpeak) return
-            // Speaking counts as usage and must not turn auto-speak off mid-playback.
+            if (!this.focusSpeak && !this.splitSegments) return
+            // Speaking counts as usage and must not turn auto-speak or splitting off mid-playback.
             if (services.isSpeechActive()) {
                 this._markUserActivity(true)
                 return
             }
             const last = this._lastActivityAt()
             if (last > 0 && Date.now() - last >= FOCUS_SPEAK_IDLE_MS) {
-                this._disableFocusSpeakByIdle()
+                const disableFocus = this.focusSpeak
+                const disableSplit = this.splitSegments
+                if (disableFocus) this._disableFocusSpeakByIdle({ silent: disableSplit })
+                if (disableSplit) this._disableSplitSegmentsByIdle({ silent: disableFocus })
+                if (disableFocus && disableSplit) {
+                    this._showIdleNotice('Ler ao focar e a divisão em trechos foram desativados após 5 min sem interação')
+                }
             }
         },
-        _disableFocusSpeakByIdle() {
+        _disableFocusSpeakByIdle(options = {}) {
             if (!this.focusSpeak) return
+            const silent = Boolean(options && options.silent)
             this.focusSpeak = false
             localStorage.setItem('speech_focus_speak', 'false')
             this.applyFocusSpeak()
@@ -621,9 +664,14 @@ const appConfig = {
             // and any clipboard read still pending. Manual toggling preserves both.
             services.clearAllQueuedContent()
             services.invalidateFocusClipboard()
-            this.focusSpeakIdleNotice = true
-            clearTimeout(this._noticeTimer)
-            this._noticeTimer = setTimeout(() => { this.focusSpeakIdleNotice = false }, 5000)
+            if (!silent) this._showIdleNotice('Ler ao focar foi desativado após 5 min sem interação')
+        },
+        _disableSplitSegmentsByIdle(options = {}) {
+            if (!this.splitSegments) return
+            const silent = Boolean(options && options.silent)
+            this.splitSegments = false
+            localStorage.setItem('speech_split_segments', 'false')
+            if (!silent) this._showIdleNotice('A divisão em trechos foi desativada após 5 min sem interação')
         },
         _onKeyDown(e) {
             if (this.queueSheetOpen) {
