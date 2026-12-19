@@ -63,6 +63,19 @@ test("queue pause action reflects idle, speaking and paused states", t => {
     assert.equal(manualPaused.accent, true)
 })
 
+test("activeQueueItemId tracks the queue item currently speaking", t => {
+    const loaded = loadApp()
+    t.after(() => loaded.services.dispose())
+    const computed = loaded.appConfig.computed
+
+    assert.equal(computed.activeQueueItemId.call({
+        queueItems: [{ id: 1, status: "done" }, { id: 2, status: "pending" }]
+    }), null)
+    assert.equal(computed.activeQueueItemId.call({
+        queueItems: [{ id: 1, status: "done" }, { id: 2, status: "speaking" }]
+    }), 2)
+})
+
 test("submit and transport computed state reflects content and playback", t => {
     const loaded = loadApp()
     t.after(() => loaded.services.dispose())

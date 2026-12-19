@@ -858,6 +858,7 @@ body.queue-sheet-open {
 
 .queue-list > li {
     flex: 0 0 auto;
+    scroll-margin-block: 0.5rem;
 }
 
 .queue-toolbar-btn {

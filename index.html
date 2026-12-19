@@ -202,8 +202,9 @@
                             </button>
                         </div>
 
-                        <ol class="queue-list flex flex-col gap-1.5 overflow-y-auto pr-1" aria-label="Fila de conteúdo">
-                            <li v-for="item in queueItems" :key="item.id"
+                        <ol ref="queueList" class="queue-list flex flex-col gap-1.5 overflow-y-auto pr-1" aria-label="Fila de conteúdo">
+                            <li v-for="item in queueItems" :key="item.id" :data-queue-id="item.id"
+                                :aria-current="item.status === 'speaking' ? 'true' : null"
                                 class="flex items-start gap-2 p-2.5 rounded-xl border transition-colors duration-200"
                                 :class="item.status === 'speaking' ? 'queue-item-current' : 't-bg-surface t-border-light'">
                                 <span class="material-symbols-rounded text-base mt-0.5 shrink-0 select-none"

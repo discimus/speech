@@ -214,6 +214,10 @@ const appConfig = {
         queueClearableCount() {
             return this.queueItems.filter(item => item.status === 'pending' || item.status === 'error').length
         },
+        activeQueueItemId() {
+            const active = this.queueItems.find(item => item.status === 'speaking')
+            return active ? active.id : null
+        },
         queueSheetOpen() {
             return this.queuePanelOpen && !this.isWideLayout
         },
@@ -268,6 +272,13 @@ const appConfig = {
             if (typeof document !== 'undefined' && document.body) {
                 document.body.classList.toggle('queue-sheet-open', val)
             }
+            if (val && typeof this._scrollQueueItemIntoView === 'function') {
+                this._scrollQueueItemIntoView(this.activeQueueItemId)
+            }
+        },
+        activeQueueItemId(val) {
+            if (!val || typeof this._scrollQueueItemIntoView !== 'function') return
+            this._scrollQueueItemIntoView(val)
         },
         voiceListOpen(val) {
             if (!val) this.voiceFilter = ''
@@ -378,6 +389,34 @@ const appConfig = {
         previewQueueText(text) {
             const clean = String(text || '').replace(/\s+/g, ' ').trim()
             return clean.length > 140 ? `${clean.slice(0, 137)}…` : clean
+        },
+        _scrollQueueItemIntoView(id) {
+            if (!id || typeof this.$nextTick !== 'function') return
+            this.$nextTick(() => {
+                const list = this.$refs && this.$refs.queueList
+                if (!list || typeof list.querySelector !== 'function') return
+                const item = list.querySelector(`[data-queue-id="${id}"]`)
+                if (!item || typeof item.getBoundingClientRect !== 'function') return
+                const listRect = list.getBoundingClientRect()
+                if (listRect.height === 0) return
+                const itemRect = item.getBoundingClientRect()
+                const padding = 8
+                const above = itemRect.top < listRect.top + padding
+                const below = itemRect.bottom > listRect.bottom - padding
+                if (!above && !below) return
+                const targetTop = above
+                    ? list.scrollTop + (itemRect.top - listRect.top) - padding
+                    : list.scrollTop + (itemRect.bottom - listRect.bottom) + padding
+                const reducedMotion = typeof window !== 'undefined' &&
+                    typeof window.matchMedia === 'function' &&
+                    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                const top = Math.max(0, targetTop)
+                if (typeof list.scrollTo === 'function') {
+                    list.scrollTo({ top, behavior: reducedMotion ? 'auto' : 'smooth' })
+                } else {
+                    list.scrollTop = top
+                }
+            })
         },
         _initResponsiveLayout() {
             if (typeof window.matchMedia !== 'function') {
