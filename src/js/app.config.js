@@ -54,6 +54,8 @@ const appConfig = {
             queueItems: [],
             queuePaused: false,
             queueFeedback: null,
+            queuePanelOpen: false,
+            isWideLayout: false,
             showShortcuts: false,
             settingsOpen: false,
             voiceListOpen: false,
@@ -87,6 +89,7 @@ const appConfig = {
         services.useApp(this)
         this.applyTheme()
         this.applyCompact()
+        this._initResponsiveLayout()
         this.applyFocusSpeak()
         window.addEventListener('focus', this._onWindowFocus)
         window.addEventListener('keydown', this._onKeyDown)
@@ -103,6 +106,14 @@ const appConfig = {
         }
         document.removeEventListener('visibilitychange', this._visibilityHandler)
         window.removeEventListener('pageshow', this._visibilityHandler)
+        if (this._wideMedia) {
+            if (typeof this._wideMedia.removeEventListener === 'function') {
+                this._wideMedia.removeEventListener('change', this._onWideLayoutChange)
+            } else if (typeof this._wideMedia.removeListener === 'function') {
+                this._wideMedia.removeListener(this._onWideLayoutChange)
+            }
+        }
+        document.body.classList.remove('queue-sheet-open')
         clearInterval(this._focusSpeakIdleInterval)
         clearTimeout(this._noticeTimer)
         clearTimeout(this._queueFeedbackTimer)
@@ -199,6 +210,9 @@ const appConfig = {
         queueClearableCount() {
             return this.queueItems.filter(item => item.status === 'pending' || item.status === 'error').length
         },
+        queueSheetOpen() {
+            return this.queuePanelOpen && !this.isWideLayout
+        },
         hasText() {
             return this.speechContent.trim().length > 0
         },
@@ -237,6 +251,11 @@ const appConfig = {
         }
     },
     watch: {
+        queueSheetOpen(val) {
+            if (typeof document !== 'undefined' && document.body) {
+                document.body.classList.toggle('queue-sheet-open', val)
+            }
+        },
         voiceListOpen(val) {
             if (!val) this.voiceFilter = ''
         },
@@ -345,6 +364,59 @@ const appConfig = {
         previewQueueText(text) {
             const clean = String(text || '').replace(/\s+/g, ' ').trim()
             return clean.length > 140 ? `${clean.slice(0, 137)}…` : clean
+        },
+        _initResponsiveLayout() {
+            if (typeof window.matchMedia !== 'function') {
+                this.isWideLayout = true
+                return
+            }
+            this._wideMedia = window.matchMedia('(min-width: 1024px)')
+            this._onWideLayoutChange = () => {
+                this.isWideLayout = this._wideMedia.matches
+                if (this.isWideLayout) {
+                    this.queuePanelOpen = false
+                }
+            }
+            this.isWideLayout = this._wideMedia.matches
+            if (typeof this._wideMedia.addEventListener === 'function') {
+                this._wideMedia.addEventListener('change', this._onWideLayoutChange)
+            } else if (typeof this._wideMedia.addListener === 'function') {
+                this._wideMedia.addListener(this._onWideLayoutChange)
+            }
+        },
+        openQueuePanel() {
+            if (this.isWideLayout) return
+            this.queuePanelOpen = true
+            this.$nextTick(() => {
+                if (this.$refs.queuePanelClose) this.$refs.queuePanelClose.focus()
+            })
+        },
+        closeQueuePanel() {
+            if (!this.queuePanelOpen) return
+            this.queuePanelOpen = false
+            this.$nextTick(() => {
+                if (this.$refs.queueToggleButton) this.$refs.queueToggleButton.focus()
+            })
+        },
+        _trapQueuePanelFocus(e) {
+            const panel = this.$refs.queuePanel
+            if (!panel) return
+            const focusable = Array.from(panel.querySelectorAll(
+                'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+            )).filter(el => el.offsetParent !== null)
+            if (focusable.length === 0) {
+                e.preventDefault()
+                return
+            }
+            const first = focusable[0]
+            const last = focusable[focusable.length - 1]
+            if (e.shiftKey && (document.activeElement === first || !panel.contains(document.activeElement))) {
+                e.preventDefault()
+                last.focus()
+            } else if (!e.shiftKey && (document.activeElement === last || !panel.contains(document.activeElement))) {
+                e.preventDefault()
+                first.focus()
+            }
         },
         queueItemIcon(item) {
             switch (item.status) {
@@ -554,6 +626,17 @@ const appConfig = {
             this._noticeTimer = setTimeout(() => { this.focusSpeakIdleNotice = false }, 5000)
         },
         _onKeyDown(e) {
+            if (this.queueSheetOpen) {
+                if (e.key === 'Escape') {
+                    e.preventDefault()
+                    this.closeQueuePanel()
+                    return
+                }
+                if (e.key === 'Tab') {
+                    this._trapQueuePanelFocus(e)
+                    return
+                }
+            }
             const overlayOpen = this.showShortcuts || this.voiceListOpen || this.languageListOpen
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !overlayOpen && !this.primaryDisabled) {
                 e.preventDefault()

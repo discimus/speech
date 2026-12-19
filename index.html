@@ -14,10 +14,11 @@
 </head>
 
 <body class="min-h-screen py-8 px-4">
-    <div id="app" class="m-auto max-w-2xl">
+    <div id="app" class="m-auto max-w-2xl lg:max-w-6xl">
         <div class="container flex flex-col gap-3 p-3">
 
-            <header class="relative flex items-center justify-between gap-3">
+            <header class="relative flex items-center justify-between gap-3"
+                :inert="queueSheetOpen ? '' : null">
                 <div class="flex items-center gap-2.5">
                     <div class="w-10 h-10 rounded-xl t-logo border flex items-center justify-center p-2 shadow-sm">
                         <img src="assets/megaphone.png" class="w-full h-full object-contain" alt="">
@@ -28,6 +29,14 @@
                     </div>
                 </div>
                 <div class="flex items-center gap-2">
+                    <button type="button" ref="queueToggleButton" @click="openQueuePanel"
+                        class="btn-ghost icon-only relative lg:hidden" aria-controls="queue-panel"
+                        :aria-expanded="queueSheetOpen ? 'true' : 'false'"
+                        :aria-label="queueRemainingCount > 0 ? 'Abrir fila de conteúdo (' + queueRemainingCount + ' na fila)' : 'Abrir fila de conteúdo'"
+                        :title="'Fila de conteúdo' + (queueRemainingCount > 0 ? ' (' + queueRemainingCount + ' na fila)' : '')">
+                        <span class="material-symbols-rounded text-xl">queue_music</span>
+                        <span v-if="queueRemainingCount > 0" class="queue-toggle-badge">{{ queueRemainingCount }}</span>
+                    </button>
                     <button type="button" @click="toggleFocusSpeak" class="btn-ghost icon-only"
                         :class="focusSpeak ? 'btn-toggle-on' : ''"
                         :aria-pressed="focusSpeak ? 'true' : 'false'"
@@ -140,7 +149,97 @@
                 </template>
             </header>
 
-            <main class="t-bg-surface rounded-2xl border t-border-light t-shadow-card p-5 flex flex-col gap-5 transition-colors duration-200">
+            <div v-if="queueSheetOpen" class="queue-scrim lg:hidden" @click="closeQueuePanel" aria-hidden="true"></div>
+
+            <div class="queue-layout">
+                <!-- ── Content queue (supporting pane) ── -->
+                <aside id="queue-panel" ref="queuePanel" class="queue-panel"
+                    :class="isWideLayout ? 'queue-panel-docked' : (queueSheetOpen ? 'queue-panel-sheet queue-panel-open' : 'queue-panel-sheet')"
+                    :role="isWideLayout ? null : 'dialog'"
+                    :aria-modal="isWideLayout ? null : 'true'"
+                    :inert="!isWideLayout && !queueSheetOpen ? '' : null"
+                    aria-labelledby="queue-panel-title">
+                    <div class="queue-panel-header">
+                        <div class="min-w-0">
+                            <h2 id="queue-panel-title" class="text-sm font-bold t-text-label flex items-center gap-1.5">
+                                <span class="material-symbols-rounded t-icon-accent text-lg select-none">queue_music</span>
+                                <span>Fila de conteúdo</span>
+                            </h2>
+                            <p class="text-[11px] font-semibold t-text-muted mt-0.5">{{ queueSummaryText }}</p>
+                        </div>
+                        <button ref="queuePanelClose" type="button" @click="closeQueuePanel"
+                            class="btn-ghost icon-only lg:hidden shrink-0" aria-label="Fechar fila de conteúdo">
+                            <span class="material-symbols-rounded text-xl select-none">close</span>
+                        </button>
+                    </div>
+
+                    <template v-if="queueItems.length > 0">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button v-if="queuePendingCount > 0" @click="toggleQueuePause"
+                                class="queue-toolbar-btn t-chip t-chip-hover"
+                                :title="queuePaused ? 'Retomar a execução da fila' : 'Pausar a fila após o item atual terminar'"
+                                :aria-pressed="queuePaused ? 'true' : 'false'">
+                                <span class="material-symbols-rounded text-sm select-none">{{ queuePaused ? 'play_arrow' : 'pause' }}</span>
+                                <span>{{ queuePaused ? 'Retomar' : 'Pausar' }}</span>
+                            </button>
+                            <button v-if="queueClearableCount > 0" @click="clearQueued"
+                                class="queue-toolbar-btn t-chip t-chip-hover"
+                                title="Remover itens pendentes e com falha (o item em reprodução continua)">
+                                <span class="material-symbols-rounded text-sm select-none">clear_all</span>
+                                <span>Limpar pendentes</span>
+                            </button>
+                        </div>
+
+                        <ol class="queue-list flex flex-col gap-1.5 overflow-y-auto pr-1" aria-label="Fila de conteúdo">
+                            <li v-for="item in queueItems" :key="item.id"
+                                class="flex items-start gap-2 p-2.5 rounded-xl border transition-colors duration-200"
+                                :class="item.status === 'speaking' ? 'queue-item-current' : 't-bg-surface t-border-light'">
+                                <span class="material-symbols-rounded text-base mt-0.5 shrink-0 select-none"
+                                    :class="item.status === 'speaking' ? 't-icon-accent' : (item.status === 'done' ? 'text-emerald-500' : (item.status === 'error' ? 'text-rose-500' : 't-icon-muted'))"
+                                    aria-hidden="true">{{ queueItemIcon(item) }}</span>
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-xs font-semibold leading-snug break-words t-text-body"
+                                        :class="item.status === 'done' ? 't-text-muted line-through' : ''">{{ previewQueueText(item.text) }}</p>
+                                    <p class="text-[10px] font-semibold mt-0.5"
+                                        :class="item.status === 'error' ? 'text-rose-500' : (item.status === 'speaking' ? 't-icon-accent' : 't-text-muted')">
+                                        {{ queueItemStatusLabel(item) }}
+                                    </p>
+                                </div>
+                                <div class="flex items-center gap-0.5 shrink-0">
+                                    <button v-if="item.status === 'done'" @click="rewindQueueItem(item)"
+                                        class="queue-item-action t-chip t-chip-hover"
+                                        :title="'Voltar a execução a partir daqui (repete este item e os seguintes): ' + previewQueueText(item.text)"
+                                        :aria-label="'Voltar a execução a partir daqui, repetindo este item e os seguintes: ' + previewQueueText(item.text)">
+                                        <span class="material-symbols-rounded text-base select-none">replay</span>
+                                    </button>
+                                    <button v-if="item.status === 'error'" @click="retryQueueItem(item)"
+                                        class="queue-item-action t-chip t-chip-hover"
+                                        :title="'Tentar novamente: ' + previewQueueText(item.text)"
+                                        :aria-label="'Tentar novamente: ' + previewQueueText(item.text)">
+                                        <span class="material-symbols-rounded text-base select-none">refresh</span>
+                                    </button>
+                                    <button v-if="item.status === 'pending' || item.status === 'error'" @click="removeQueueItem(item)"
+                                        class="queue-item-action t-chip t-chip-hover"
+                                        :title="'Remover da fila: ' + previewQueueText(item.text)"
+                                        :aria-label="'Remover da fila: ' + previewQueueText(item.text)">
+                                        <span class="material-symbols-rounded text-base select-none">close</span>
+                                    </button>
+                                </div>
+                            </li>
+                        </ol>
+                    </template>
+
+                    <div v-else class="queue-empty">
+                        <span class="material-symbols-rounded text-2xl t-icon-muted select-none">queue_music</span>
+                        <p class="text-xs font-bold t-text-label">Fila vazia</p>
+                        <p class="text-[11px] t-text-muted font-medium leading-relaxed">
+                            Textos adicionados à fila ou lidos ao focar a janela aparecem aqui.
+                        </p>
+                    </div>
+                </aside>
+
+                <main class="min-w-0 t-bg-surface rounded-2xl border t-border-light t-shadow-card p-5 flex flex-col gap-5 transition-colors duration-200"
+                    :inert="queueSheetOpen ? '' : null">
 
                 <section class="flex flex-col gap-2">
                     <div class="flex items-center justify-between gap-3">
@@ -210,72 +309,6 @@
                     </div>
                 </section>
 
-                <!-- Content queue -->
-                <div v-if="queueItems.length > 0"
-                    class="flex flex-col gap-2 p-3 t-bg-raised border t-border-light rounded-xl">
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-1.5 text-xs font-bold t-text-label min-w-0">
-                            <span class="material-symbols-rounded t-icon-accent text-lg select-none">queue_music</span>
-                            <span>Fila de conteúdo</span>
-                            <span class="t-text-muted font-semibold whitespace-nowrap">
-                                {{ queueSummaryText }}
-                            </span>
-                        </div>
-                        <div class="flex items-center gap-1.5 shrink-0">
-                            <button v-if="queuePendingCount > 0" @click="toggleQueuePause"
-                                class="h-7 px-2.5 rounded-lg border t-chip t-chip-hover text-[11px] font-bold inline-flex items-center gap-1 transition-colors duration-200 active:scale-95 shrink-0"
-                                :title="queuePaused ? 'Retomar a execução da fila' : 'Pausar a fila após o item atual terminar'"
-                                :aria-pressed="queuePaused ? 'true' : 'false'">
-                                <span class="material-symbols-rounded text-sm select-none">{{ queuePaused ? 'play_arrow' : 'pause' }}</span>
-                                <span>{{ queuePaused ? 'Retomar' : 'Pausar' }}</span>
-                            </button>
-                            <button v-if="queueClearableCount > 0" @click="clearQueued"
-                                class="h-7 px-2.5 rounded-lg border t-chip t-chip-hover text-[11px] font-bold inline-flex items-center gap-1 transition-colors duration-200 active:scale-95 shrink-0"
-                                title="Remover itens pendentes e com falha (o item em reprodução continua)">
-                                <span class="material-symbols-rounded text-sm select-none">clear_all</span>
-                                <span>Limpar pendentes</span>
-                            </button>
-                        </div>
-                    </div>
-                    <ol class="flex flex-col gap-1.5 max-h-56 overflow-y-auto pr-1" aria-label="Fila de conteúdo">
-                        <li v-for="item in queueItems" :key="item.id"
-                            class="flex items-start gap-2 p-2 rounded-lg border transition-colors duration-200"
-                            :class="item.status === 'speaking' ? 'queue-item-current' : 't-bg-surface t-border-light'">
-                            <span class="material-symbols-rounded text-base mt-0.5 shrink-0 select-none"
-                                :class="item.status === 'speaking' ? 't-icon-accent' : (item.status === 'done' ? 'text-emerald-500' : (item.status === 'error' ? 'text-rose-500' : 't-icon-muted'))"
-                                aria-hidden="true">{{ queueItemIcon(item) }}</span>
-                            <div class="min-w-0 flex-1">
-                                <p class="text-xs font-semibold leading-snug break-words t-text-body"
-                                    :class="item.status === 'done' ? 't-text-muted line-through' : ''">{{ previewQueueText(item.text) }}</p>
-                                <p class="text-[10px] font-semibold mt-0.5"
-                                    :class="item.status === 'error' ? 'text-rose-500' : (item.status === 'speaking' ? 't-icon-accent' : 't-text-muted')">
-                                    {{ queueItemStatusLabel(item) }}
-                                </p>
-                            </div>
-                            <div class="flex items-center gap-0.5 shrink-0">
-                                <button v-if="item.status === 'done'" @click="rewindQueueItem(item)"
-                                    class="p-1 rounded-lg t-chip t-chip-hover transition-colors duration-150 active:scale-90"
-                                    :title="'Voltar a execução a partir daqui (repete este item e os seguintes): ' + previewQueueText(item.text)"
-                                    :aria-label="'Voltar a execução a partir daqui, repetindo este item e os seguintes: ' + previewQueueText(item.text)">
-                                    <span class="material-symbols-rounded text-base select-none">replay</span>
-                                </button>
-                                <button v-if="item.status === 'error'" @click="retryQueueItem(item)"
-                                    class="p-1 rounded-lg t-chip t-chip-hover transition-colors duration-150 active:scale-90"
-                                    :title="'Tentar novamente: ' + previewQueueText(item.text)"
-                                    :aria-label="'Tentar novamente: ' + previewQueueText(item.text)">
-                                    <span class="material-symbols-rounded text-base select-none">refresh</span>
-                                </button>
-                                <button v-if="item.status === 'pending' || item.status === 'error'" @click="removeQueueItem(item)"
-                                    class="p-1 rounded-lg t-chip t-chip-hover transition-colors duration-150 active:scale-90"
-                                    :title="'Remover da fila: ' + previewQueueText(item.text)"
-                                    :aria-label="'Remover da fila: ' + previewQueueText(item.text)">
-                                    <span class="material-symbols-rounded text-base select-none">close</span>
-                                </button>
-                            </div>
-                        </li>
-                    </ol>
-                </div>
-
                 <section class="flex flex-col gap-3">
                     <div class="flex items-center gap-2">
                         <span id="voice-label" class="w-full text-sm font-semibold t-text-label flex items-center gap-1.5">
@@ -341,7 +374,8 @@
                     </div>
                 </section>
 
-            </main>
+                </main>
+            </div>
         </div>
 
         <!-- ── Voice list modal ── -->

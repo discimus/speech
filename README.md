@@ -61,7 +61,7 @@ interromper a leitura atual. Se nada estiver tocando, o item começa imediatamen
   e espaços extras, mas preservando acentos e pontuação) são ignorados enquanto estão pendentes,
   tocando ou com falha. Um texto já concluído pode ser adicionado novamente. O motivo é informado
   ao usuário em vez de ignorado em silêncio.
-- **Painel da fila:** mostra o item atual, os pendentes e os concluídos; permite remover pendentes,
+- **Painel da fila:** em telas largas fica fixo na coluna esquerda; em telas menores abre como painel lateral pelo botão de fila no cabeçalho, com fechamento por Esc, clique fora e foco gerenciado. Mostra o item atual, os pendentes e os concluídos; permite remover pendentes,
   limpar pendentes e tentar novamente itens com falha. Uma falha pausa a fila em vez de pular o
   conteúdo silenciosamente. Itens concluídos ficam disponíveis durante a sessão e permitem voltar a
   execução a partir deles: o item escolhido e todos os seguintes voltam a pendente na ordem original,
