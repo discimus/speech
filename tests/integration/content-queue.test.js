@@ -577,6 +577,59 @@ test("automatic focus-speak shutdown clears the queue and preserves the typed te
     assert.equal(h.app.speechContent, "Texto fornecido.")
 })
 
+test("automatic shutdown clears clipboard-injected text so Ler agora reads the current clipboard", async t => {
+    const clipboard = { text: "Clipboard antigo.", readText() { return Promise.resolve(this.text) } }
+    const h = createHarness({ clipboard })
+    t.after(() => {
+        clearTimeout(h.app._noticeTimer)
+        h.dispose()
+    })
+    Object.assign(h.app, h.appConfig.methods)
+    h.services.app = h.app
+    h.app.focusSpeak = true
+    Object.defineProperty(h.app, "hasText", {
+        configurable: true,
+        get() { return this.speechContent.trim().length > 0 }
+    })
+
+    const first = await h.services.speakFromClipboard()
+    assert.equal(first.ok, true)
+    assert.equal(h.app.speechContent, "Clipboard antigo.")
+    await waitQueueFinished(h, 1)
+
+    h.app._disableFocusSpeakByIdle()
+    assert.equal(h.app.speechContent, "")
+
+    clipboard.text = "Clipboard novo."
+    await h.app.speakNow()
+    await waitFor(() => h.synth.completed.includes("Clipboard novo."), { message: "current clipboard spoken" })
+    assert.equal(h.app.speechContent, "Clipboard novo.")
+    await delay(40)
+    assert.deepEqual(h.synth.completed, ["Clipboard antigo.", "Clipboard novo."])
+})
+
+test("automatic shutdown preserves clipboard text edited by the user", async t => {
+    const clipboard = { text: "Clipboard antigo.", readText() { return Promise.resolve(this.text) } }
+    const h = createHarness({ clipboard })
+    t.after(() => {
+        clearTimeout(h.app._noticeTimer)
+        h.dispose()
+    })
+    Object.assign(h.app, h.appConfig.methods)
+    h.services.app = h.app
+    h.app.focusSpeak = true
+
+    const first = await h.services.speakFromClipboard()
+    assert.equal(first.ok, true)
+    await waitQueueFinished(h, 1)
+
+    h.app.speechContent = "Texto editado pelo usuário."
+    h.app.markSpeechContentEdited()
+    h.app._disableFocusSpeakByIdle()
+
+    assert.equal(h.app.speechContent, "Texto editado pelo usuário.")
+})
+
 test("manual focus-speak shutdown preserves the queue and typed text", async t => {
     const h = createHarness()
     t.after(h.dispose)

@@ -307,6 +307,9 @@ const appConfig = {
                 : await services.speechAsync({ enqueue: false })
             this._handleQueueResult(result)
         },
+        markSpeechContentEdited() {
+            services.markSpeechContentEdited()
+        },
         async enqueueText() {
             const result = this.hasText
                 ? services.speakCurrentContent({ enqueue: true })
@@ -690,9 +693,11 @@ const appConfig = {
             this.focusSpeak = false
             localStorage.setItem('speech_focus_speak', 'false')
             this.applyFocusSpeak()
-            // Automatic idle shutdown starts a fresh session: drop the queued content
-            // and any clipboard read still pending. Manual toggling preserves both.
+            // Automatic idle shutdown starts a fresh session: drop the queued content,
+            // unchanged clipboard-injected text (keeping typed/edited text), and any
+            // clipboard read still pending. Manual toggling preserves both.
             services.clearAllQueuedContent()
+            services.clearClipboardSpeechContentIfUnchanged()
             services.invalidateFocusClipboard()
             this._showIdleNotice('Ler ao focar foi desativado após 5 min sem interação')
         },

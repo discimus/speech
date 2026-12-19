@@ -711,11 +711,13 @@ const services = {
     _lastFocusClipboardFingerprint: null,
     _focusClipboardPending: false,
     _focusClipboardGeneration: 0,
+    _clipboardSpeechContent: null,
     useApp(app) {
         this.app = app
         this._lastFocusClipboardFingerprint = null
         this._focusClipboardPending = false
         this._focusClipboardGeneration++
+        this._clipboardSpeechContent = null
         speechEngine.useApp(app)
         speechEngine.useMonitor(outputMonitor)
         contentQueue.useApp(app, speechEngine)
@@ -734,6 +736,7 @@ const services = {
         outputMonitor.stop()
         contentQueue.dispose()
         speechEngine.abort()
+        this._clipboardSpeechContent = null
     },
     syncOutputInfo() {
         if (this.app) this.app.outputInfo = outputMonitor.snapshot()
@@ -909,6 +912,18 @@ const services = {
         this._focusClipboardGeneration++
         this._focusClipboardPending = false
     },
+    markSpeechContentEdited() {
+        this._clipboardSpeechContent = null
+    },
+    clearClipboardSpeechContentIfUnchanged() {
+        const app = this.app
+        const clipboardContent = this._clipboardSpeechContent
+        if (!app || clipboardContent === null) return false
+        this._clipboardSpeechContent = null
+        if (app.speechContent !== clipboardContent) return false
+        app.speechContent = ""
+        return true
+    },
     async speechAsync(options = {}) {
         const self = this.app
 
@@ -916,6 +931,7 @@ const services = {
             if (typeof navigator.clipboard.readText === "function") {
                 const temp = await navigator.clipboard.readText()
                 self.speechContent = temp
+                this._clipboardSpeechContent = temp
             }
         } catch (e) {
             console.log(e)
@@ -995,7 +1011,10 @@ const services = {
 
             const parts = speechPartsFor(self, temp)
             const result = enqueueSpeechParts(parts)
-            if (result && result.ok) self.speechContent = temp
+            if (result && result.ok) {
+                self.speechContent = temp
+                this._clipboardSpeechContent = temp
+            }
             return result
         } finally {
             if (generation === this._focusClipboardGeneration) {

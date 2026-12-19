@@ -264,7 +264,7 @@
                             {{ wordCount }} {{ wordCount === 1 ? 'palavra' : 'palavras' }} · {{ listenDuration }}
                         </span>
                     </div>
-                    <textarea id="speech-text" v-model="speechContent" rows="6"
+                    <textarea id="speech-text" v-model="speechContent" rows="6" @input="markSpeechContentEdited"
                         class="p-3.5 rounded-xl border t-border-light t-bg-input t-text-body t-placeholder t-focus-ring outline-none transition-all duration-200 text-sm font-medium resize-y leading-relaxed shadow-inner"
                         placeholder="Digite ou cole um texto. Use Colar para ler o que está na área de transferência."></textarea>
                 </section>
