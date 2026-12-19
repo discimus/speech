@@ -63,9 +63,11 @@ interromper a leitura atual. Se nada estiver tocando, o item começa imediatamen
   ao usuário em vez de ignorado em silêncio.
 - **Painel da fila:** mostra o item atual, os pendentes e os concluídos; permite remover pendentes,
   limpar pendentes e tentar novamente itens com falha. Uma falha pausa a fila em vez de pular o
-  conteúdo silenciosamente. Itens concluídos ficam disponíveis durante a sessão e podem ser
-  reproduzidos novamente: o texto entra como próximo pendente, sem interromper o item atual e sem
-  perder os demais pendentes.
+  conteúdo silenciosamente. Itens concluídos ficam disponíveis durante a sessão e permitem voltar a
+  execução a partir deles: o item escolhido e todos os seguintes voltam a pendente na ordem original,
+  sem criar entradas novas, e são repetidos do começo. A fala atual é interrompida na hora, itens
+  anteriores permanecem concluídos e falhas posteriores ao alvo são tentadas novamente. Se a fila
+  estiver pausada, o rebobinar apenas prepara a ordem e aguarda a retomada.
 - **Pausar/retomar a fila:** pausar deixa o item atual terminar e impede o início dos próximos;
   retomar inicia o próximo pendente. Itens adicionados enquanto a fila está pausada aguardam. A pausa
   é encerrada automaticamente quando não restam pendentes ou quando a fila é limpa/reiniciada.

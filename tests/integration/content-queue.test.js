@@ -73,7 +73,7 @@ test("ignores duplicates pending or speaking (case/whitespace insensitive) and a
 
     await waitQueueFinished(h, 2)
 
-    // Completed items leave the dedup window and stay in history for replay.
+    // Completed items leave the dedup window and stay in history for rewinding.
     const again = h.queue.enqueue("OLÁ MUNDO.")
     assert.equal(again.ok, true)
     assert.equal(again.started, true)
@@ -137,67 +137,143 @@ test("queue pause ends when no pending work remains or the queue is reset", asyn
     assert.equal(h.app.queueItems.length, 0)
 })
 
-test("replaying a completed item schedules it next without interrupting or losing pending items", async t => {
+test("rewinding a completed item replays it and every following item in order", async t => {
     const h = createHarness()
     t.after(h.dispose)
 
     const first = h.queue.enqueue("Primeiro.")
-    await waitQueueFinished(h, 1)
+    const second = h.queue.enqueue("Segundo.")
+    const third = h.queue.enqueue("Terceiro.")
+    await waitQueueFinished(h, 3)
+    const ids = Array.from(h.queue.items, item => item.id)
 
-    assert.equal(h.queue.enqueue("Segundo.").ok, true)
-    assert.equal(h.queue.enqueue("Terceiro.").ok, true)
-    await waitFor(() => h.app.queueItems[1].status === "speaking")
+    const rewind = h.queue.rewindItem(second.item.id)
+    assert.equal(rewind.ok, true)
+    assert.equal(rewind.started, true)
+    assert.equal(rewind.item.id, second.item.id)
+    assert.equal(h.queue.items.length, 3, "rewind does not add a new queue entry")
+    assert.deepEqual(Array.from(h.queue.items, item => item.id), ids)
+    assert.equal(h.queue.items[0].status, "done", "items before the target stay completed")
 
-    const replay = h.queue.replayItem(first.item.id)
-    assert.equal(replay.ok, true)
-    assert.equal(replay.started, false)
-    assert.deepEqual(
-        Array.from(h.app.queueItems, item => [item.text, item.status]),
-        [
-            ["Primeiro.", "done"],
-            ["Segundo.", "speaking"],
-            ["Primeiro.", "pending"],
-            ["Terceiro.", "pending"]
-        ]
-    )
-
-    const duplicate = h.queue.replayItem(first.item.id)
-    assert.equal(duplicate.ok, false)
-    assert.equal(duplicate.reason, "duplicate")
-    assert.equal(duplicate.status, "pending")
-
-    await waitQueueFinished(h, 4)
-    assert.deepEqual(h.synth.completed, ["Primeiro.", "Segundo.", "Primeiro.", "Terceiro."])
+    await waitQueueFinished(h, 5)
+    assert.deepEqual(h.synth.completed, [
+        "Primeiro.", "Segundo.", "Terceiro.", "Segundo.", "Terceiro."
+    ])
+    assert.deepEqual(Array.from(h.queue.items, item => item.id), ids)
+    assert.equal(first.started, true)
+    assert.equal(third.started, false)
 })
 
-test("replaying a completed item starts immediately when idle and waits when paused", async t => {
+test("rewinding interrupts the current speech and replays through pending items", async t => {
+    const synth = new FakeSpeechSynthesis()
+    const h = createHarness({ synth })
+    t.after(h.dispose)
+
+    let hangQuarto = true
+    synth.behavior = entry => {
+        if (!entry.probe && entry.text === "Quarto." && hangQuarto) {
+            hangQuarto = false
+            return "hang"
+        }
+        return "ok"
+    }
+
+    const first = h.queue.enqueue("Um.")
+    const second = h.queue.enqueue("Dois.")
+    const third = h.queue.enqueue("Três.")
+    h.queue.enqueue("Quatro.")
+    h.queue.enqueue("Cinco.")
+    const ids = Array.from(h.queue.items, item => item.id)
+
+    await waitFor(
+        () => h.synth.completed.length === 3 &&
+            h.app.queueItems[3].status === "speaking" &&
+            h.engine.playbackState === "speaking",
+        { message: "fourth item speaking" }
+    )
+
+    const rewind = h.queue.rewindItem(second.item.id)
+    assert.equal(rewind.ok, true)
+    assert.equal(rewind.started, true)
+    assert.equal(h.queue.items.length, 5)
+    assert.deepEqual(Array.from(h.queue.items, item => item.id), ids)
+
+    await waitQueueFinished(h, 7)
+    assert.deepEqual(h.synth.completed, [
+        "Um.", "Dois.", "Três.", "Dois.", "Três.", "Quatro.", "Cinco."
+    ])
+    assert.equal(first.started, true)
+    assert.equal(third.started, false)
+    assert.equal(h.queue.items.some(item => item.status !== "done"), false)
+})
+
+test("rewinding clears errors on later items and retries them", async t => {
+    const synth = new FakeSpeechSynthesis()
+    const h = createHarness({ synth })
+    t.after(h.dispose)
+
+    let failNext = true
+    synth.behavior = entry => {
+        if (!entry.probe && entry.text === "Falha." && failNext) return "synthesis-failed"
+        return "ok"
+    }
+
+    const first = h.queue.enqueue("Início.")
+    await waitQueueFinished(h, 1)
+    h.queue.enqueue("Falha.")
+    h.queue.enqueue("Fim.")
+    await waitFor(() => h.app.queueItems[1].status === "error")
+
+    failNext = false
+    const rewind = h.queue.rewindItem(first.item.id)
+    assert.equal(rewind.ok, true)
+    await waitQueueFinished(h, 4)
+    assert.deepEqual(h.synth.completed, ["Início.", "Início.", "Falha.", "Fim."])
+    assert.equal(h.queue.items.some(item => item.status !== "done"), false)
+})
+
+test("rewinding while paused prepares the order and waits for resume", async t => {
     const h = createHarness()
     t.after(h.dispose)
 
     const first = h.queue.enqueue("Base.")
     await waitQueueFinished(h, 1)
-
-    const immediate = h.queue.replayItem(first.item.id)
-    assert.equal(immediate.ok, true)
-    assert.equal(immediate.started, true)
-    assert.equal(h.queue.replayItem(first.item.id).reason, "duplicate")
-    await waitQueueFinished(h, 2)
-
     assert.equal(h.queue.enqueue("Pendente 1.").ok, true)
     assert.equal(h.queue.enqueue("Pendente 2.").ok, true)
     await waitFor(() => h.engine.playbackState === "speaking")
     assert.equal(h.queue.pauseQueue(), true)
-    await waitFor(() => h.synth.completed.length === 3 && h.app.queuePaused)
+    await waitFor(() => h.synth.completed.length === 2 && h.app.queuePaused)
     await delay(40)
 
-    const pausedReplay = h.queue.replayItem(h.queue.items[0].id)
-    assert.equal(pausedReplay.ok, true)
-    assert.equal(pausedReplay.started, false)
+    const pausedRewind = h.queue.rewindItem(first.item.id)
+    assert.equal(pausedRewind.ok, true)
+    assert.equal(pausedRewind.started, false)
     assert.equal(h.queue.items.some(item => item.status === "speaking"), false)
+    assert.deepEqual(Array.from(h.queue.items, item => item.status), ["pending", "pending", "pending"])
 
     h.queue.resumeQueue()
     await waitQueueFinished(h, 5)
-    assert.deepEqual(h.synth.completed, ["Base.", "Base.", "Pendente 1.", "Base.", "Pendente 2."])
+    assert.deepEqual(h.synth.completed, [
+        "Base.", "Pendente 1.", "Base.", "Pendente 1.", "Pendente 2."
+    ])
+    assert.equal(h.app.queuePaused, false)
+})
+
+test("rewind is rejected for items that are not completed", async t => {
+    const h = createHarness()
+    t.after(h.dispose)
+
+    const first = h.queue.enqueue("Primeiro.")
+    const second = h.queue.enqueue("Segundo.")
+    await waitFor(() => h.app.queueItems[0].status === "speaking")
+
+    const pending = h.queue.rewindItem(second.item.id)
+    assert.equal(pending.ok, false)
+    assert.equal(pending.reason, "not-done")
+    const speaking = h.queue.rewindItem(first.item.id)
+    assert.equal(speaking.ok, false)
+    assert.equal(speaking.reason, "not-done")
+    assert.deepEqual(Array.from(h.queue.items, item => item.status), ["speaking", "pending"])
 })
 
 test("blank content is ignored and counts as empty", async t => {

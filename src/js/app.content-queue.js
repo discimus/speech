@@ -132,44 +132,35 @@ const contentQueue = {
         return { ok: true, item: { ...item }, started }
     },
 
-    replayItem(id) {
-        const original = this.items.find(item => item.id === id)
-        if (!original || original.status !== CONTENT_QUEUE_STATUS.DONE) {
+    rewindItem(id) {
+        const targetIndex = this.items.findIndex(item => item.id === id)
+        if (targetIndex < 0) return { ok: false, reason: "not-found" }
+        const target = this.items[targetIndex]
+        if (target.status !== CONTENT_QUEUE_STATUS.DONE) {
             return { ok: false, reason: "not-done" }
         }
 
-        const duplicate = this.items.find(item =>
-            item.status !== CONTENT_QUEUE_STATUS.DONE &&
-            item.fingerprint === original.fingerprint
-        )
-        if (duplicate) {
-            return {
-                ok: false,
-                reason: "duplicate",
-                status: duplicate.status,
-                item: { ...duplicate }
+        const hadActive = this.activeId !== null
+        // Rewinding to a later item supersedes any pending replay requests before it.
+        for (let i = 0; i < targetIndex; i++) {
+            const item = this.items[i]
+            if (item.status === CONTENT_QUEUE_STATUS.PENDING ||
+                item.status === CONTENT_QUEUE_STATUS.SPEAKING) {
+                item.status = CONTENT_QUEUE_STATUS.DONE
+                item.error = null
             }
         }
-
-        const item = {
-            id: this.nextId++,
-            text: original.text,
-            fingerprint: original.fingerprint,
-            status: CONTENT_QUEUE_STATUS.PENDING,
-            error: null
+        // The chosen item and every item after it replay in their original order.
+        for (let i = targetIndex; i < this.items.length; i++) {
+            const item = this.items[i]
+            item.status = CONTENT_QUEUE_STATUS.PENDING
+            item.error = null
         }
+        this.activeId = null
 
-        let insertIndex
-        if (this.activeId !== null) {
-            const activeIndex = this.items.findIndex(entry => entry.id === this.activeId)
-            insertIndex = activeIndex >= 0 ? activeIndex + 1 : this.items.length
-        } else {
-            const firstPending = this.items.findIndex(entry =>
-                entry.status === CONTENT_QUEUE_STATUS.PENDING
-            )
-            insertIndex = firstPending >= 0 ? firstPending : this.items.length
+        if (this.engine && (hadActive || this.engine.isActive())) {
+            this.engine.abort()
         }
-        this.items.splice(insertIndex, 0, item)
 
         let started = false
         if (this.canStartNow()) {
@@ -177,7 +168,7 @@ const contentQueue = {
         } else {
             this.publish()
         }
-        return { ok: true, item: { ...item }, started }
+        return { ok: true, item: { ...target }, started, targetIndex }
     },
 
     startNext() {

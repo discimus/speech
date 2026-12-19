@@ -797,8 +797,8 @@ const services = {
     resumeQueuedContent() {
         return contentQueue.resumeQueue()
     },
-    replayQueuedContent(id) {
-        return contentQueue.replayItem(id)
+    rewindQueuedContent(id) {
+        return contentQueue.rewindItem(id)
     },
     clearAllQueuedContent() {
         contentQueue.reset()

@@ -314,18 +314,14 @@ const appConfig = {
         retryQueueItem(item) {
             services.retryQueuedContent(item.id)
         },
-        replayQueueItem(item) {
-            const result = services.replayQueuedContent(item.id)
+        rewindQueueItem(item) {
+            const result = services.rewindQueuedContent(item.id)
             if (!result || typeof result.ok !== 'boolean') return
             if (result.ok) {
                 const message = result.started
-                    ? 'Reproduzindo novamente o texto.'
-                    : (this.queuePaused ? 'Adicionado à fila pausada.' : 'Adicionado para tocar em seguida.')
-                this.showQueueFeedback(message, 'success')
-                return
-            }
-            if (result.reason === 'duplicate') {
-                this._handleQueueResult(result)
+                    ? 'Execução voltou para: ' + this.previewQueueText(item.text)
+                    : 'Execução rebobinada — retome a fila para continuar.'
+                this.showQueueFeedback(message, result.started ? 'info' : 'warning')
             }
         },
         toggleQueuePause() {

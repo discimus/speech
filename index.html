@@ -253,10 +253,10 @@
                                 </p>
                             </div>
                             <div class="flex items-center gap-0.5 shrink-0">
-                                <button v-if="item.status === 'done'" @click="replayQueueItem(item)"
+                                <button v-if="item.status === 'done'" @click="rewindQueueItem(item)"
                                     class="p-1 rounded-lg t-chip t-chip-hover transition-colors duration-150 active:scale-90"
-                                    :title="'Reproduzir novamente: ' + previewQueueText(item.text)"
-                                    :aria-label="'Reproduzir novamente: ' + previewQueueText(item.text)">
+                                    :title="'Voltar a execução a partir daqui (repete este item e os seguintes): ' + previewQueueText(item.text)"
+                                    :aria-label="'Voltar a execução a partir daqui, repetindo este item e os seguintes: ' + previewQueueText(item.text)">
                                     <span class="material-symbols-rounded text-base select-none">replay</span>
                                 </button>
                                 <button v-if="item.status === 'error'" @click="retryQueueItem(item)"
