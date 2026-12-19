@@ -22,6 +22,7 @@ const contentQueue = {
     engine: null,
     items: [],
     activeId: null,
+    paused: false,
     nextId: 1,
     unsubscribeFinish: null,
 
@@ -37,6 +38,7 @@ const contentQueue = {
         }
         this.items = []
         this.activeId = null
+        this.paused = false
         this.nextId = 1
         this.publish()
         return this
@@ -56,10 +58,12 @@ const contentQueue = {
         if (!this.app) return
         // Publish plain snapshots; Vue reactivity must not depend on objects mutated here.
         this.app.queueItems = this.items.map(item => ({ ...item }))
+        this.app.queuePaused = this.paused
     },
 
     canStartNow() {
-        return !this.activeId &&
+        return !this.paused &&
+            !this.activeId &&
             this.engine &&
             this.engine.playbackState === PLAYBACK.IDLE &&
             !this.engine.isActive()
@@ -75,11 +79,19 @@ const contentQueue = {
         )
     },
 
-    pruneCompletedIfIdle() {
-        const hasLiveWork = this.activeId !== null || this.items.some(item =>
-            item.status !== CONTENT_QUEUE_STATUS.DONE
-        )
-        if (!hasLiveWork) this.items = []
+    pauseQueue() {
+        if (this.paused || !this.hasPending()) return false
+        this.paused = true
+        this.publish()
+        return true
+    },
+
+    resumeQueue() {
+        if (!this.paused) return false
+        this.paused = false
+        this.publish()
+        if (this.canStartNow() && this.hasPending()) this.startNext()
+        return true
     },
 
     enqueue(rawText) {
@@ -101,8 +113,6 @@ const contentQueue = {
             }
         }
 
-        this.pruneCompletedIfIdle()
-
         const item = {
             id: this.nextId++,
             text,
@@ -122,8 +132,56 @@ const contentQueue = {
         return { ok: true, item: { ...item }, started }
     },
 
+    replayItem(id) {
+        const original = this.items.find(item => item.id === id)
+        if (!original || original.status !== CONTENT_QUEUE_STATUS.DONE) {
+            return { ok: false, reason: "not-done" }
+        }
+
+        const duplicate = this.items.find(item =>
+            item.status !== CONTENT_QUEUE_STATUS.DONE &&
+            item.fingerprint === original.fingerprint
+        )
+        if (duplicate) {
+            return {
+                ok: false,
+                reason: "duplicate",
+                status: duplicate.status,
+                item: { ...duplicate }
+            }
+        }
+
+        const item = {
+            id: this.nextId++,
+            text: original.text,
+            fingerprint: original.fingerprint,
+            status: CONTENT_QUEUE_STATUS.PENDING,
+            error: null
+        }
+
+        let insertIndex
+        if (this.activeId !== null) {
+            const activeIndex = this.items.findIndex(entry => entry.id === this.activeId)
+            insertIndex = activeIndex >= 0 ? activeIndex + 1 : this.items.length
+        } else {
+            const firstPending = this.items.findIndex(entry =>
+                entry.status === CONTENT_QUEUE_STATUS.PENDING
+            )
+            insertIndex = firstPending >= 0 ? firstPending : this.items.length
+        }
+        this.items.splice(insertIndex, 0, item)
+
+        let started = false
+        if (this.canStartNow()) {
+            started = this.startNext()
+        } else {
+            this.publish()
+        }
+        return { ok: true, item: { ...item }, started }
+    },
+
     startNext() {
-        if (this.activeId) return false
+        if (this.activeId || this.paused) return false
 
         const next = this.items.find(item => item.status === CONTENT_QUEUE_STATUS.PENDING)
         if (!next) {
@@ -194,6 +252,7 @@ const contentQueue = {
         if (outcome.status === "completed") {
             if (this.startNext()) return
         }
+        if (this.paused && !this.hasPending()) this.paused = false
         this.publish()
     },
 
@@ -205,6 +264,7 @@ const contentQueue = {
             this.items.splice(index, 0, removed)
             return false
         }
+        if (this.paused && !this.hasPending()) this.paused = false
         this.publish()
         if (this.canStartNow() && this.hasPending()) this.startNext()
         return true
@@ -226,13 +286,16 @@ const contentQueue = {
             item.status === CONTENT_QUEUE_STATUS.SPEAKING ||
             item.status === CONTENT_QUEUE_STATUS.DONE
         )
-        if (this.items.length !== before) this.publish()
+        const hadPause = this.paused
+        if (this.paused && !this.hasPending()) this.paused = false
+        if (this.items.length !== before || this.paused !== hadPause) this.publish()
     },
 
     reset() {
-        const changed = this.items.length > 0 || this.activeId !== null
+        const changed = this.items.length > 0 || this.activeId !== null || this.paused
         this.items = []
         this.activeId = null
+        this.paused = false
         if (changed) this.publish()
     }
 }

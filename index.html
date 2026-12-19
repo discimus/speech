@@ -218,15 +218,24 @@
                             <span class="material-symbols-rounded t-icon-accent text-lg select-none">queue_music</span>
                             <span>Fila de conteúdo</span>
                             <span class="t-text-muted font-semibold whitespace-nowrap">
-                                {{ queueRemainingCount > 0 ? queueRemainingCount + ' na fila' : 'finalizada' }}
+                                {{ queueSummaryText }}
                             </span>
                         </div>
-                        <button v-if="queueClearableCount > 0" @click="clearQueued"
-                            class="h-7 px-2.5 rounded-lg border t-chip t-chip-hover text-[11px] font-bold inline-flex items-center gap-1 transition-colors duration-200 active:scale-95 shrink-0"
-                            title="Remover itens pendentes e com falha (o item em reprodução continua)">
-                            <span class="material-symbols-rounded text-sm select-none">clear_all</span>
-                            <span>Limpar pendentes</span>
-                        </button>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button v-if="queuePendingCount > 0" @click="toggleQueuePause"
+                                class="h-7 px-2.5 rounded-lg border t-chip t-chip-hover text-[11px] font-bold inline-flex items-center gap-1 transition-colors duration-200 active:scale-95 shrink-0"
+                                :title="queuePaused ? 'Retomar a execução da fila' : 'Pausar a fila após o item atual terminar'"
+                                :aria-pressed="queuePaused ? 'true' : 'false'">
+                                <span class="material-symbols-rounded text-sm select-none">{{ queuePaused ? 'play_arrow' : 'pause' }}</span>
+                                <span>{{ queuePaused ? 'Retomar' : 'Pausar' }}</span>
+                            </button>
+                            <button v-if="queueClearableCount > 0" @click="clearQueued"
+                                class="h-7 px-2.5 rounded-lg border t-chip t-chip-hover text-[11px] font-bold inline-flex items-center gap-1 transition-colors duration-200 active:scale-95 shrink-0"
+                                title="Remover itens pendentes e com falha (o item em reprodução continua)">
+                                <span class="material-symbols-rounded text-sm select-none">clear_all</span>
+                                <span>Limpar pendentes</span>
+                            </button>
+                        </div>
                     </div>
                     <ol class="flex flex-col gap-1.5 max-h-56 overflow-y-auto pr-1" aria-label="Fila de conteúdo">
                         <li v-for="item in queueItems" :key="item.id"
@@ -244,6 +253,12 @@
                                 </p>
                             </div>
                             <div class="flex items-center gap-0.5 shrink-0">
+                                <button v-if="item.status === 'done'" @click="replayQueueItem(item)"
+                                    class="p-1 rounded-lg t-chip t-chip-hover transition-colors duration-150 active:scale-90"
+                                    :title="'Reproduzir novamente: ' + previewQueueText(item.text)"
+                                    :aria-label="'Reproduzir novamente: ' + previewQueueText(item.text)">
+                                    <span class="material-symbols-rounded text-base select-none">replay</span>
+                                </button>
                                 <button v-if="item.status === 'error'" @click="retryQueueItem(item)"
                                     class="p-1 rounded-lg t-chip t-chip-hover transition-colors duration-150 active:scale-90"
                                     :title="'Tentar novamente: ' + previewQueueText(item.text)"

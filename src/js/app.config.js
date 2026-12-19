@@ -52,6 +52,7 @@ const appConfig = {
             focusSpeakIdleNotice: false,
             queueMode: localStorage.getItem('speech_queue_mode') === 'true',
             queueItems: [],
+            queuePaused: false,
             queueFeedback: null,
             showShortcuts: false,
             settingsOpen: false,
@@ -172,6 +173,9 @@ const appConfig = {
             if (this.statusMessage === 'On') {
                 return { text: this.progressLabel ? 'Reproduzindo · ' + this.progressLabel : 'Reproduzindo', tone: 'active' }
             }
+            if (this.queuePaused && this.queuePendingCount > 0 && this.playbackState === 'idle') {
+                return { text: 'Fila pausada', tone: 'warning' }
+            }
             switch (this.playbackState) {
                 case 'probing': return { text: 'Verificando saída', tone: 'warning' }
                 case 'waiting': return { text: 'Aguardando dispositivo de saída', tone: 'warning' }
@@ -181,6 +185,16 @@ const appConfig = {
         },
         queueRemainingCount() {
             return this.queueItems.filter(item => item.status === 'pending' || item.status === 'speaking').length
+        },
+        queuePendingCount() {
+            return this.queueItems.filter(item => item.status === 'pending').length
+        },
+        queueSummaryText() {
+            if (this.queuePaused && this.queuePendingCount > 0) {
+                const speaking = this.queueItems.some(item => item.status === 'speaking')
+                return (speaking ? 'pausa após o atual · ' : 'pausada · ') + this.queuePendingCount + ' na fila'
+            }
+            return this.queueRemainingCount > 0 ? this.queueRemainingCount + ' na fila' : 'finalizada'
         },
         queueClearableCount() {
             return this.queueItems.filter(item => item.status === 'pending' || item.status === 'error').length
@@ -300,6 +314,35 @@ const appConfig = {
         retryQueueItem(item) {
             services.retryQueuedContent(item.id)
         },
+        replayQueueItem(item) {
+            const result = services.replayQueuedContent(item.id)
+            if (!result || typeof result.ok !== 'boolean') return
+            if (result.ok) {
+                const message = result.started
+                    ? 'Reproduzindo novamente o texto.'
+                    : (this.queuePaused ? 'Adicionado à fila pausada.' : 'Adicionado para tocar em seguida.')
+                this.showQueueFeedback(message, 'success')
+                return
+            }
+            if (result.reason === 'duplicate') {
+                this._handleQueueResult(result)
+            }
+        },
+        toggleQueuePause() {
+            if (this.queuePaused) {
+                if (services.resumeQueuedContent()) this.showQueueFeedback('Fila retomada.', 'info')
+                return
+            }
+            const speaking = this.queueItems.some(item => item.status === 'speaking')
+            if (services.pauseQueuedContent()) {
+                this.showQueueFeedback(
+                    speaking
+                        ? 'Fila pausada — o item atual termina e os próximos aguardam.'
+                        : 'Fila pausada — os próximos itens aguardam.',
+                    'info'
+                )
+            }
+        },
         clearQueued() {
             services.clearQueuedContent()
         },
@@ -322,7 +365,7 @@ const appConfig = {
                 if (this.playbackState === 'probing') return 'Verificando saída'
                 return this.progressLabel ? 'Reproduzindo · ' + this.progressLabel : 'Reproduzindo agora'
             }
-            if (item.status === 'pending') return 'Aguardando na fila'
+            if (item.status === 'pending') return this.queuePaused ? 'Aguardando — fila pausada' : 'Aguardando na fila'
             if (item.status === 'error') {
                 if (item.error === 'cancelled') return 'Interrompido'
                 if (item.error === 'recovery-exhausted') return 'Falhou: saída de áudio indisponível'

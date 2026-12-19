@@ -63,7 +63,12 @@ interromper a leitura atual. Se nada estiver tocando, o item começa imediatamen
   ao usuário em vez de ignorado em silêncio.
 - **Painel da fila:** mostra o item atual, os pendentes e os concluídos; permite remover pendentes,
   limpar pendentes e tentar novamente itens com falha. Uma falha pausa a fila em vez de pular o
-  conteúdo silenciosamente.
+  conteúdo silenciosamente. Itens concluídos ficam disponíveis durante a sessão e podem ser
+  reproduzidos novamente: o texto entra como próximo pendente, sem interromper o item atual e sem
+  perder os demais pendentes.
+- **Pausar/retomar a fila:** pausar deixa o item atual terminar e impede o início dos próximos;
+  retomar inicia o próximo pendente. Itens adicionados enquanto a fila está pausada aguardam. A pausa
+  é encerrada automaticamente quando não restam pendentes ou quando a fila é limpa/reiniciada.
 - **Parar:** interrompe a reprodução e limpa a fila ("Parar tudo" quando há mais de um item).
 - **Desligar o modo fila:** afeta apenas novas adições; itens já na fila continuam até terminar ou
   serem limpos. Falar em modo imediato substitui a fila atual.

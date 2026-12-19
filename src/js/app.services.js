@@ -791,6 +791,15 @@ const services = {
     clearQueuedContent() {
         contentQueue.clearQueued()
     },
+    pauseQueuedContent() {
+        return contentQueue.pauseQueue()
+    },
+    resumeQueuedContent() {
+        return contentQueue.resumeQueue()
+    },
+    replayQueuedContent(id) {
+        return contentQueue.replayItem(id)
+    },
     clearAllQueuedContent() {
         contentQueue.reset()
     },

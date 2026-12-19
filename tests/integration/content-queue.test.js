@@ -73,12 +73,131 @@ test("ignores duplicates pending or speaking (case/whitespace insensitive) and a
 
     await waitQueueFinished(h, 2)
 
-    // Completed items leave the dedup window and history is pruned for the next batch.
+    // Completed items leave the dedup window and stay in history for replay.
     const again = h.queue.enqueue("OLÁ MUNDO.")
     assert.equal(again.ok, true)
     assert.equal(again.started, true)
-    assert.equal(h.queue.items.length, 1)
+    assert.equal(h.queue.items.length, 3)
     await waitFor(() => h.synth.completed.length === 3)
+})
+
+test("pausing the queue lets the current item finish and holds pending items until resume", async t => {
+    const h = createHarness()
+    t.after(h.dispose)
+
+    const first = h.queue.enqueue("Primeiro.")
+    assert.equal(h.queue.enqueue("Segundo.").ok, true)
+    await waitFor(() => h.engine.playbackState === "speaking")
+
+    assert.equal(h.queue.pauseQueue(), true)
+    assert.equal(h.queue.pauseQueue(), false)
+    assert.equal(h.app.queuePaused, true)
+
+    const addedWhilePaused = h.queue.enqueue("Terceiro.")
+    assert.equal(addedWhilePaused.ok, true)
+    assert.equal(addedWhilePaused.started, false)
+
+    await waitFor(() => h.synth.completed.length === 1 && h.app.queueItems[0].status === "done")
+    await delay(60)
+
+    assert.deepEqual(h.synth.completed, ["Primeiro."])
+    assert.deepEqual(
+        Array.from(h.app.queueItems, item => item.status),
+        ["done", "pending", "pending"]
+    )
+    assert.equal(h.engine.playbackState, "idle")
+    assert.equal(h.app.queuePaused, true)
+    assert.equal(h.queue.enqueue("Quarto.").started, false)
+
+    assert.equal(h.queue.resumeQueue(), true)
+    assert.equal(h.queue.resumeQueue(), false)
+    await waitQueueFinished(h, 4)
+    assert.deepEqual(h.synth.completed, ["Primeiro.", "Segundo.", "Terceiro.", "Quarto."])
+    assert.equal(h.app.queuePaused, false)
+    assert.equal(first.started, true)
+})
+
+test("queue pause ends when no pending work remains or the queue is reset", async t => {
+    const h = createHarness()
+    t.after(h.dispose)
+
+    h.queue.enqueue("Atual.")
+    const pending = h.queue.enqueue("Pendente.")
+    h.queue.pauseQueue()
+    assert.equal(h.queue.removeItem(pending.item.id), true)
+    assert.equal(h.app.queuePaused, false, "removing the last pending item clears the pause")
+    await waitFor(() => h.synth.completed.length === 1)
+
+    h.queue.enqueue("Outro.")
+    h.queue.enqueue("Mais um.")
+    await waitFor(() => h.engine.playbackState === "speaking")
+    h.queue.pauseQueue()
+    h.services.abort()
+    assert.equal(h.app.queuePaused, false)
+    assert.equal(h.app.queueItems.length, 0)
+})
+
+test("replaying a completed item schedules it next without interrupting or losing pending items", async t => {
+    const h = createHarness()
+    t.after(h.dispose)
+
+    const first = h.queue.enqueue("Primeiro.")
+    await waitQueueFinished(h, 1)
+
+    assert.equal(h.queue.enqueue("Segundo.").ok, true)
+    assert.equal(h.queue.enqueue("Terceiro.").ok, true)
+    await waitFor(() => h.app.queueItems[1].status === "speaking")
+
+    const replay = h.queue.replayItem(first.item.id)
+    assert.equal(replay.ok, true)
+    assert.equal(replay.started, false)
+    assert.deepEqual(
+        Array.from(h.app.queueItems, item => [item.text, item.status]),
+        [
+            ["Primeiro.", "done"],
+            ["Segundo.", "speaking"],
+            ["Primeiro.", "pending"],
+            ["Terceiro.", "pending"]
+        ]
+    )
+
+    const duplicate = h.queue.replayItem(first.item.id)
+    assert.equal(duplicate.ok, false)
+    assert.equal(duplicate.reason, "duplicate")
+    assert.equal(duplicate.status, "pending")
+
+    await waitQueueFinished(h, 4)
+    assert.deepEqual(h.synth.completed, ["Primeiro.", "Segundo.", "Primeiro.", "Terceiro."])
+})
+
+test("replaying a completed item starts immediately when idle and waits when paused", async t => {
+    const h = createHarness()
+    t.after(h.dispose)
+
+    const first = h.queue.enqueue("Base.")
+    await waitQueueFinished(h, 1)
+
+    const immediate = h.queue.replayItem(first.item.id)
+    assert.equal(immediate.ok, true)
+    assert.equal(immediate.started, true)
+    assert.equal(h.queue.replayItem(first.item.id).reason, "duplicate")
+    await waitQueueFinished(h, 2)
+
+    assert.equal(h.queue.enqueue("Pendente 1.").ok, true)
+    assert.equal(h.queue.enqueue("Pendente 2.").ok, true)
+    await waitFor(() => h.engine.playbackState === "speaking")
+    assert.equal(h.queue.pauseQueue(), true)
+    await waitFor(() => h.synth.completed.length === 3 && h.app.queuePaused)
+    await delay(40)
+
+    const pausedReplay = h.queue.replayItem(h.queue.items[0].id)
+    assert.equal(pausedReplay.ok, true)
+    assert.equal(pausedReplay.started, false)
+    assert.equal(h.queue.items.some(item => item.status === "speaking"), false)
+
+    h.queue.resumeQueue()
+    await waitQueueFinished(h, 5)
+    assert.deepEqual(h.synth.completed, ["Base.", "Base.", "Pendente 1.", "Base.", "Pendente 2."])
 })
 
 test("blank content is ignored and counts as empty", async t => {
