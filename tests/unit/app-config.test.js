@@ -42,6 +42,42 @@ test("queue pause action reflects idle, speaking and paused states", t => {
     assert.equal(paused.label, "Retomar")
     assert.equal(paused.disabled, false)
     assert.equal(paused.accent, true)
+
+    const manualPlaying = computed.queuePauseAction.call({
+        isPlaying: true,
+        queueRemainingCount: 0,
+        queuePendingCount: 0,
+        queuePaused: false,
+        queueItems: []
+    })
+    assert.equal(manualPlaying.label, "Pausar")
+
+    const manualPaused = computed.queuePauseAction.call({
+        isPlaying: true,
+        queueRemainingCount: 0,
+        queuePendingCount: 0,
+        queuePaused: true,
+        queueItems: []
+    })
+    assert.equal(manualPaused.label, "Retomar")
+    assert.equal(manualPaused.accent, true)
+})
+
+test("submit and transport computed state reflects content and playback", t => {
+    const loaded = loadApp()
+    t.after(() => loaded.services.dispose())
+    const computed = loaded.appConfig.computed
+
+    assert.equal(computed.canSubmit.call({ hasText: false, canPaste: false }), false)
+    assert.equal(computed.canSubmit.call({ hasText: false, canPaste: true }), true)
+
+    assert.equal(computed.transportVisible.call({ isPlaying: false, queueRemainingCount: 0 }), false)
+    assert.equal(computed.transportVisible.call({ isPlaying: false, queueRemainingCount: 1 }), true)
+    assert.equal(computed.transportVisible.call({ isPlaying: true, queueRemainingCount: 0 }), true)
+
+    assert.equal(computed.stopAction.call({ queueRemainingCount: 0 }).label, "Parar")
+    assert.equal(computed.stopAction.call({ queueRemainingCount: 1 }).label, "Parar")
+    assert.equal(computed.stopAction.call({ queueRemainingCount: 2 }).label, "Parar tudo")
 })
 
 test("a paused queue still counts as active playback and shows its status", t => {

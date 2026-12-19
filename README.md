@@ -53,9 +53,9 @@ npm run preview  # serve o build de produção localmente
 
 ## Fila de conteúdo
 
-O botão de modo (**Ler agora** / **Adicionar à fila**, persistido em `localStorage`).
-Com ele ligado, "Falar Texto" e o botão de play adicionam o conteúdo ao final da fila em vez de
-interromper a leitura atual. Se nada estiver tocando, o item começa imediatamente.
+Ações explícitas abaixo do texto: **Ler agora** inicia/interrompe a leitura imediatamente (limpando
+a fila atual); **Adicionar à fila** acrescenta o conteúdo ao final sem interromper o que está
+tocando (se a fila estiver vazia, começa imediatamente). Não há mais modo pré-selecionado.
 
 - **Duplicados:** textos com o mesmo conteúdo falado (ignorando diferenças de maiúsculas/minúsculas
   e espaços extras, mas preservando acentos e pontuação) são ignorados enquanto estão pendentes,
@@ -68,7 +68,9 @@ interromper a leitura atual. Se nada estiver tocando, o item começa imediatamen
   sem criar entradas novas, e são repetidos do começo. A fala atual é interrompida na hora, itens
   anteriores permanecem concluídos e falhas posteriores ao alvo são tentadas novamente. Se a fila
   estiver pausada, o rebobinar apenas prepara a ordem e aguarda a retomada.
-- **Pausar/retomar a fila:** botão ao lado da ação principal, visível enquanto há itens na fila.
+- **Pausar/retomar e Parar:** barra de transporte própria, visível durante qualquer leitura ativa
+  (inclusive imediata) ou enquanto houver itens na fila. Pausar/Retomar é a ação principal; Parar
+  aparece como ação tonal de erro ("Parar tudo" quando há mais de um item).
   Pausar cancela imediatamente a fala atual e congela a fila; ao retomar, o **trecho atual é repetido
   desde o início** (até ~200 caracteres) após revalidar a saída de áudio, e os próximos seguem na
   ordem. Funciona inclusive com um único item e durante espera de dispositivo. Itens adicionados
@@ -76,21 +78,21 @@ interromper a leitura atual. Se nada estiver tocando, o item começa imediatamen
 - **Dividir texto em trechos:** botão no cabeçalho (persistido em `localStorage`). Quando ativo, o texto
   enviado manualmente e o clipboard lido pelo auto-focar passam por segmentação inteligente: quebras
   visuais de PDF são unidas, parágrafos, títulos e itens de lista viram trechos independentes,
-  abreviações/decimais/URLs são respeitados e palavras hifenizadas são reconstruídas. No modo fila os
-  trechos entram no fim; no modo "Ler agora" a fila é substituída e os trechos tocam em sequência;
-  duplicados são ignorados por trecho. Permanece no estado salvo até ser alternado manualmente.
+  abreviações/decimais/URLs são respeitados e palavras hifenizadas são reconstruídas. Com
+  "Adicionar à fila" os trechos entram no fim; com "Ler agora" a fila é substituída e os trechos
+  tocam em sequência; duplicados são ignorados por trecho. Permanece no estado salvo até ser
+  alternado manualmente.
 - **Parar:** interrompe a reprodução e limpa a fila ("Parar tudo" quando há mais de um item).
-- **Desligar o modo fila:** afeta apenas novas adições; itens já na fila continuam até terminar ou
-  serem limpos. Falar em modo imediato substitui a fila atual.
-- **Auto-falar ao focar:** lê a área de transferência e empilha o conteúdo na fila (independentemente do
-  modo fila), sem interromper a fala atual. O mesmo conteúdo repetido é ignorado, inclusive depois de
-  já ter sido concluído, até que a área de transferência mude; esse conteúdo ignorado não sobrescreve
-  o texto digitado. Ao ser desativado automaticamente após 5 min sem interação, a fila é limpa e
-  leituras de clipboard ainda pendentes são descartadas. Desativar manualmente (F2/botão) preserva a
-  fila e o texto atual. Falar manualmente em modo imediato continua substituindo a fila.
+- **Ler agora** substitui a fila atual; **Adicionar à fila** preserva os itens existentes.
+- **Auto-falar ao focar:** lê a área de transferência e empilha o conteúdo na fila (independentemente
+  da ação escolhida), sem interromper a fala atual. O mesmo conteúdo repetido é ignorado, inclusive
+  depois de já ter sido concluído, até que a área de transferência mude; esse conteúdo ignorado não
+  sobrescreve o texto digitado. Ao ser desativado automaticamente após 5 min sem interação, a fila é
+  limpa e leituras de clipboard ainda pendentes são descartadas. Desativar manualmente (F2/botão)
+  preserva a fila e o texto atual. "Ler agora" continua substituindo a fila.
 - A fila e o texto em edição vivem apenas em memória: nenhum conteúdo enviado para
   leitura é persistido e nada sobrevive a recarregar a página.
-- **Atalho:** Ctrl+Enter executa a ação principal (ler, adicionar à fila ou parar).
+- **Atalho:** Ctrl+Enter executa a ação principal do momento (ler agora quando ocioso, pausar/retomar durante a leitura).
 - **Progresso:** em textos longos, a barra e o status mostram o trecho que está sendo lido.
 
 ## Testes

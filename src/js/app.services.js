@@ -10,6 +10,11 @@ function speechPartsFor(app, rawText) {
     return segmentTextForSpeech(rawText)
 }
 
+function wantsQueue(app, options) {
+    if (options && typeof options.enqueue === "boolean") return options.enqueue
+    return Boolean(app && app.queueMode)
+}
+
 function enqueueSpeechParts(parts) {
     if (!parts || parts.length === 0) return { ok: false, reason: "empty" }
     if (parts.length === 1) return contentQueue.enqueue(parts[0])
@@ -899,7 +904,7 @@ const services = {
         this._focusClipboardGeneration++
         this._focusClipboardPending = false
     },
-    async speechAsync() {
+    async speechAsync(options = {}) {
         const self = this.app
 
         try {
@@ -912,7 +917,7 @@ const services = {
         }
 
         const parts = speechPartsFor(self, self.speechContent)
-        if (self.queueMode) return enqueueSpeechParts(parts)
+        if (wantsQueue(self, options)) return enqueueSpeechParts(parts)
         if (self.splitSegments) {
             if (parts.length === 0) return { ok: false, reason: "empty" }
             if (parts.length > 1) {
@@ -927,10 +932,10 @@ const services = {
         contentQueue.reset()
         await speechEngine.speakText(normalizeSpeechContent(self.speechContent))
     },
-    speakCurrentContent() {
+    speakCurrentContent(options = {}) {
         const self = this.app
         const parts = speechPartsFor(self, self.speechContent)
-        if (self.queueMode) return enqueueSpeechParts(parts)
+        if (wantsQueue(self, options)) return enqueueSpeechParts(parts)
         if (self.splitSegments) {
             if (parts.length === 0) return { ok: false, reason: "empty" }
             if (parts.length > 1) {

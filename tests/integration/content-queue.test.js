@@ -646,6 +646,27 @@ test("automatic focus-speak shutdown discards a clipboard read that is still pen
     assert.equal(h.app.queueItems.length, 0)
 })
 
+test("explicit enqueue option routes submissions independently of legacy queueMode", async t => {
+    const h = createHarness()
+    t.after(h.dispose)
+    h.services.app = h.app
+    h.app.queueMode = false
+    h.app.speechContent = "Via fila explícita."
+
+    const queued = h.services.speakCurrentContent({ enqueue: true })
+    assert.equal(queued.ok, true)
+    assert.equal(queued.started, true)
+    await waitQueueFinished(h, 1)
+    assert.equal(h.queue.items.length, 1)
+
+    h.app.queueMode = true
+    h.app.speechContent = "Via imediata explícita."
+    h.services.speakCurrentContent({ enqueue: false })
+    await waitFor(() => h.synth.completed.includes("Via imediata explícita."), { message: "explicit immediate speech" })
+    await delay(40)
+    assert.equal(h.queue.items.length, 0)
+})
+
 test("services route submissions to the queue only when queue mode is on; immediate speech clears it", async t => {
     const h = createHarness()
     t.after(h.dispose)

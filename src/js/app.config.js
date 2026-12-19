@@ -51,7 +51,6 @@ const appConfig = {
             focusSpeak: localStorage.getItem('speech_focus_speak') === 'true',
             splitSegments: localStorage.getItem('speech_split_segments') === 'true',
             idleNoticeText: '',
-            queueMode: localStorage.getItem('speech_queue_mode') === 'true',
             queueItems: [],
             queuePaused: false,
             queueFeedback: null,
@@ -84,6 +83,7 @@ const appConfig = {
         // Content submitted for speech must never be persisted; drop drafts left by older versions.
         try {
             localStorage.removeItem('speech_draft')
+            localStorage.removeItem('speech_queue_mode')
         } catch (e) {
             console.log(e)
         }
@@ -222,8 +222,20 @@ const appConfig = {
         canPaste() {
             return this.buttonSpeechTextContent.toLowerCase().includes('paste')
         },
+        canSubmit() {
+            return this.hasText || this.canPaste
+        },
+        isPlaying() {
+            return this.statusMessage === 'On' ||
+                ['probing', 'waiting', 'paused', 'blocked'].includes(this.playbackState) ||
+                this.queueItems.some(item => item.status === 'speaking') ||
+                (this.queuePaused && this.queuePendingCount > 0)
+        },
+        transportVisible() {
+            return this.isPlaying || this.queueRemainingCount > 0
+        },
         queuePauseAction() {
-            if (this.queueRemainingCount === 0) return null
+            if (!this.isPlaying && this.queueRemainingCount === 0) return null
             if (this.queuePaused) {
                 return {
                     icon: 'play_arrow',
@@ -241,36 +253,13 @@ const appConfig = {
                 accent: false
             }
         },
-        isPlaying() {
-            return this.statusMessage === 'On' ||
-                ['probing', 'waiting', 'paused', 'blocked'].includes(this.playbackState) ||
-                this.queueItems.some(item => item.status === 'speaking') ||
-                (this.queuePaused && this.queuePendingCount > 0)
-        },
-        primaryDisabled() {
-            return !this.isPlaying && !this.hasText && !this.canPaste
-        },
-        primaryAction() {
-            if (this.isPlaying) {
-                return {
-                    kind: 'stop',
-                    icon: 'stop',
-                    label: this.queueRemainingCount > 1 ? 'Parar tudo' : 'Parar'
-                }
+        stopAction() {
+            const many = this.queueRemainingCount > 1
+            return {
+                icon: 'stop',
+                label: many ? 'Parar tudo' : 'Parar',
+                title: many ? 'Interromper a leitura e limpar a fila' : 'Interromper a leitura'
             }
-            if (this.hasText) {
-                return this.queueMode
-                    ? { kind: 'play', icon: 'playlist_add', label: 'Adicionar à fila' }
-                    : { kind: 'play', icon: 'play_arrow', label: 'Ler' }
-            }
-            if (this.queueMode) {
-                return this.canPaste
-                    ? { kind: 'play', icon: 'content_paste', label: 'Colar e adicionar' }
-                    : { kind: 'play', icon: 'playlist_add', label: 'Adicionar' }
-            }
-            return this.canPaste
-                ? { kind: 'play', icon: 'content_paste', label: 'Colar e ler' }
-                : { kind: 'play', icon: 'play_arrow', label: 'Ler' }
         }
     },
     watch: {
@@ -297,33 +286,20 @@ const appConfig = {
         }
     },
     methods: {
-        async speech() {
-            const result = await services.speechAsync()
+        async speakNow() {
+            const result = this.hasText
+                ? services.speakCurrentContent({ enqueue: false })
+                : await services.speechAsync({ enqueue: false })
+            this._handleQueueResult(result)
+        },
+        async enqueueText() {
+            const result = this.hasText
+                ? services.speakCurrentContent({ enqueue: true })
+                : await services.speechAsync({ enqueue: true })
             this._handleQueueResult(result)
         },
         stop() {
             services.abort()
-        },
-        handlePrimaryAction() {
-            if (this.isPlaying) return this.stop()
-            if (this.hasText) return this.speakContentOnly()
-            return this.speech()
-        },
-        speakContentOnly() {
-            const result = services.speakCurrentContent()
-            this._handleQueueResult(result)
-        },
-        setQueueMode(enabled) {
-            if (this.queueMode !== enabled) this.toggleQueueMode()
-        },
-        toggleQueueMode() {
-            this.queueMode = !this.queueMode
-            localStorage.setItem('speech_queue_mode', this.queueMode)
-            if (!this.queueMode && this.queueRemainingCount > 0) {
-                this.showQueueFeedback('Modo fila desativado — itens já na fila continuam.', 'info')
-            } else {
-                this.showQueueFeedback(this.queueMode ? 'Modo fila ativado.' : 'Modo fila desativado.', 'info')
-            }
         },
         _handleQueueResult(result) {
             if (!result || typeof result.ok !== 'boolean') return
@@ -686,9 +662,11 @@ const appConfig = {
                 }
             }
             const overlayOpen = this.showShortcuts || this.voiceListOpen || this.languageListOpen
-            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !overlayOpen && !this.primaryDisabled) {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !overlayOpen &&
+                (this.isPlaying || this.hasText || this.canPaste)) {
                 e.preventDefault()
-                this.handlePrimaryAction()
+                if (this.isPlaying) this.toggleQueuePause()
+                else this.speakNow()
                 return
             }
             if (e.key === 'F2' && !['INPUT', 'TEXTAREA'].includes(e.target.tagName)) {

@@ -258,42 +258,25 @@
                 </section>
 
                 <section class="flex flex-col gap-2">
-                    <span id="mode-label" class="text-sm font-semibold t-text-label">Ao iniciar a leitura</span>
-                    <div class="segmented" role="group" aria-labelledby="mode-label">
-                        <button type="button" class="segmented-btn" :aria-pressed="queueMode ? 'false' : 'true'" @click="setQueueMode(false)">
-                            <span class="material-symbols-rounded text-lg">volume_up</span>
+                    <div class="submission-actions">
+                        <button type="button" @click="speakNow" :disabled="!canSubmit"
+                            :class="isPlaying || queuePaused ? 'btn-ghost' : 'btn-primary'"
+                            class="action-btn min-h-[3rem] text-sm sm:text-base"
+                            :title="hasText ? (isPlaying ? 'Interromper a leitura atual, limpar a fila e ler agora' : 'Ler agora (Ctrl + Enter)') : 'Colar da área de transferência e ler agora'">
+                            <span class="material-symbols-rounded text-xl">{{ hasText ? 'play_arrow' : 'content_paste' }}</span>
                             <span>Ler agora</span>
                         </button>
-                        <button type="button" class="segmented-btn" :aria-pressed="queueMode ? 'true' : 'false'" @click="setQueueMode(true)">
-                            <span class="material-symbols-rounded text-lg">playlist_add</span>
+                        <button type="button" @click="enqueueText" :disabled="!canSubmit"
+                            class="btn-secondary action-btn min-h-[3rem] text-sm sm:text-base"
+                            :title="hasText ? 'Adicionar o texto ao fim da fila' : 'Colar da área de transferência e adicionar à fila'">
+                            <span class="material-symbols-rounded text-xl">{{ hasText ? 'playlist_add' : 'content_paste' }}</span>
                             <span>Adicionar à fila</span>
                             <span v-if="queueRemainingCount > 0" class="count-badge">{{ queueRemainingCount }}</span>
                         </button>
                     </div>
                     <p class="text-xs t-text-muted font-medium">
-                        {{ queueMode ? 'O texto entra no fim da fila e é lido na sua vez.' : 'O texto interrompe a leitura atual e limpa a fila.' }}
+                        “Ler agora” interrompe a leitura atual e limpa a fila. “Adicionar à fila” entra no fim e é lido na sua vez.
                     </p>
-                </section>
-
-                <section>
-                    <div class="queue-transport-row">
-                        <button type="button" @click="handlePrimaryAction" :disabled="primaryDisabled"
-                            :class="primaryAction.kind === 'stop' ? 'btn-danger' : 'btn-primary'"
-                            class="queue-primary-btn min-h-[3rem] text-base"
-                            :title="primaryAction.kind === 'stop' ? 'Interromper a leitura' + (queueRemainingCount > 1 ? ' e limpar a fila' : '') : 'Atalho: Ctrl + Enter'">
-                            <span class="material-symbols-rounded text-xl">{{ primaryAction.icon }}</span>
-                            <span>{{ primaryAction.label }}</span>
-                        </button>
-                        <button v-if="queuePauseAction" type="button" @click="toggleQueuePause"
-                            class="btn-secondary queue-pause-btn min-h-[3rem]"
-                            :class="queuePauseAction.accent ? 'queue-pause-btn-accent' : ''"
-                            :disabled="queuePauseAction.disabled"
-                            :title="queuePauseAction.title"
-                            :aria-label="queuePauseAction.title">
-                            <span class="material-symbols-rounded text-xl">{{ queuePauseAction.icon }}</span>
-                            <span>{{ queuePauseAction.label }}</span>
-                        </button>
-                    </div>
                 </section>
 
                 <section class="flex flex-col gap-2">
@@ -318,6 +301,25 @@
                                 :class="queueFeedback.kind === 'success' ? 'text-emerald-500' : (queueFeedback.kind === 'warning' ? 'text-amber-500' : 't-icon-muted')">{{ queueFeedback.kind === 'warning' ? 'info' : 'check_circle' }}</span>
                             <span :class="queueFeedback.kind === 'warning' ? 'text-amber-500' : (queueFeedback.kind === 'success' ? 'text-emerald-500' : 't-text-muted')">{{ queueFeedback.message }}</span>
                         </template>
+                    </div>
+                </section>
+
+                <section v-if="transportVisible" class="transport-section" aria-label="Controles de reprodução">
+                    <div class="transport-row">
+                        <button v-if="queuePauseAction" type="button" @click="toggleQueuePause"
+                            class="btn-primary transport-btn min-h-[3rem] text-base"
+                            :title="queuePauseAction.title"
+                            :aria-label="queuePauseAction.title">
+                            <span class="material-symbols-rounded text-xl">{{ queuePauseAction.icon }}</span>
+                            <span>{{ queuePauseAction.label }}</span>
+                        </button>
+                        <button type="button" @click="stop"
+                            class="btn-danger transport-btn min-h-[3rem] text-base"
+                            :title="stopAction.title"
+                            :aria-label="stopAction.title">
+                            <span class="material-symbols-rounded text-xl">{{ stopAction.icon }}</span>
+                            <span>{{ stopAction.label }}</span>
+                        </button>
                     </div>
                 </section>
 
@@ -523,7 +525,7 @@
                             </div>
                             <div class="flex items-center justify-between px-3 py-2.5 rounded-xl t-bg-raised">
                                 <kbd class="shortcut-kbd">Ctrl + Enter</kbd>
-                                <span class="text-sm t-text-label text-right">Ler, adicionar à fila ou parar</span>
+                                <span class="text-sm t-text-label text-right">Ler agora ou pausar/retomar</span>
                             </div>
                             <div class="flex items-center justify-between px-3 py-2.5 rounded-xl t-bg-raised">
                                 <kbd class="shortcut-kbd">Esc</kbd>
