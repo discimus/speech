@@ -38,13 +38,6 @@
                         <span class="material-symbols-rounded text-xl">queue_music</span>
                         <span v-if="queueRemainingCount > 0" class="queue-toggle-badge">{{ queueRemainingCount }}</span>
                     </button>
-                    <button type="button" @click="toggleSplitSegments" class="btn-ghost icon-only"
-                        :class="splitSegments ? 'btn-toggle-on' : ''"
-                        :aria-pressed="splitSegments ? 'true' : 'false'"
-                        aria-label="Dividir texto em trechos"
-                        :title="splitSegments ? 'Dividir texto em trechos: ligado' : 'Dividir texto em trechos: desligado'">
-                        <span class="material-symbols-rounded text-xl">{{ splitSegments ? 'segment' : 'subject' }}</span>
-                    </button>
                     <button type="button" @click="toggleFocusSpeak" class="btn-ghost icon-only"
                         :class="focusSpeak ? 'btn-toggle-on' : ''"
                         :aria-pressed="focusSpeak ? 'true' : 'false'"
@@ -94,6 +87,17 @@
                             </div>
                             <button type="button" role="switch" class="switch" aria-labelledby="ignore-links-label"
                                 :aria-checked="ignoreLinks ? 'true' : 'false'" @click="toggleIgnoreLinks"></button>
+                        </div>
+
+                        <hr class="t-border-light">
+
+                        <div class="setting-row">
+                            <div class="flex flex-col gap-0.5 min-w-0">
+                                <span id="split-segments-label" class="text-sm font-semibold t-text-label">Dividir texto em trechos</span>
+                                <span class="text-xs t-text-muted font-medium">Separa o texto em trechos curtos antes de falar.</span>
+                            </div>
+                            <button type="button" role="switch" class="switch" aria-labelledby="split-segments-label"
+                                :aria-checked="splitSegments ? 'true' : 'false'" @click="toggleSplitSegments"></button>
                         </div>
 
                         <hr class="t-border-light">

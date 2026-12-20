@@ -51,7 +51,7 @@ const appConfig = {
             favoriteTags: JSON.parse(localStorage.getItem('speech_fav_tags')) || [],
             favoriteVoices: JSON.parse(localStorage.getItem('speech_fav_voices')) || [],
             focusSpeak: localStorage.getItem('speech_focus_speak') === 'true',
-            splitSegments: localStorage.getItem('speech_split_segments') === 'true',
+            splitSegments: localStorage.getItem('speech_split_segments') !== 'false',
             idleNoticeText: '',
             queueItems: [],
             queuePaused: false,

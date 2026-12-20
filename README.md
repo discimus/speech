@@ -80,7 +80,7 @@ tocando (se a fila estiver vazia, começa imediatamente). Não há mais modo pr�
   desde o início** (até ~200 caracteres) após revalidar a saída de áudio, e os próximos seguem na
   ordem. Funciona inclusive com um único item e durante espera de dispositivo. Itens adicionados
   enquanto a fila está pausada aguardam. Parar, fala imediata e reset limpam a pausa.
-- **Dividir texto em trechos:** botão no cabeçalho (persistido em `localStorage`). Quando ativo, o texto
+- **Dividir texto em trechos:** opção em Configurações, ativa por padrão e persistida em `localStorage`. Quando ativo, o texto
   enviado manualmente e o clipboard lido pelo auto-focar passam por segmentação inteligente: quebras
   visuais de PDF são unidas; uma linha seguida por outra iniciada em maiúscula gera um novo trecho
   (exceto após vírgula, conectivos/preposições, abreviações, endereços ou hifenização), e títulos não

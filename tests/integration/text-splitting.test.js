@@ -155,15 +155,16 @@ test("manual split toggle persists state and preserves queue", t => {
     Object.assign(h.app, h.appConfig.methods)
     h.services.app = h.app
     h.queue.enqueue("Texto na fila.")
+    h.app.splitSegments = true
     h.app.toggleSplitSegments()
 
-    assert.equal(h.app.splitSegments, true)
-    assert.equal(h.storage.get("speech_split_segments"), "true")
+    assert.equal(h.app.splitSegments, false)
+    assert.equal(h.storage.get("speech_split_segments"), "false")
     assert.equal(h.app.queueItems.length, 1)
 
     h.app.toggleSplitSegments()
-    assert.equal(h.app.splitSegments, false)
-    assert.equal(h.storage.get("speech_split_segments"), "false")
+    assert.equal(h.app.splitSegments, true)
+    assert.equal(h.storage.get("speech_split_segments"), "true")
     assert.equal(h.app.queueItems.length, 1)
 })
 
@@ -192,11 +193,15 @@ test("focus-speak still auto-disables after idle while split mode remains enable
     assert.doesNotMatch(h.app.idleNoticeText, /divisão em trechos/i)
 })
 
-test("split toggle starts disabled by default and restores persisted state", t => {
+test("split toggle starts enabled by default and restores persisted state", t => {
     const h = createHarness()
     t.after(() => h.dispose())
     const defaults = h.appConfig.data()
-    assert.equal(defaults.splitSegments, false)
+    assert.equal(defaults.splitSegments, true)
+
+    h.storage.set("speech_split_segments", "false")
+    const disabled = h.appConfig.data()
+    assert.equal(disabled.splitSegments, false)
 
     h.storage.set("speech_split_segments", "true")
     const restored = h.appConfig.data()
