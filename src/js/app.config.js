@@ -6,6 +6,13 @@ import {
 } from "./app.services.js"
 import { filterVoices } from "./app.voice-filter.js"
 import { SHORTCUT_ACTION, resolveShortcut } from "./app.shortcuts.js"
+import {
+    getVoiceSpeed,
+    migrateLegacySpeed,
+    readVoiceSettings,
+    setVoiceSpeed,
+    writeVoiceSettings
+} from "./app.voice-settings.js"
 
 const FOCUS_SPEAK_IDLE_MS = 5 * 60 * 1000
 const FOCUS_SPEAK_IDLE_CHECK_MS = 15 * 1000
@@ -40,7 +47,7 @@ const appConfig = {
             voices: [],
             voice: null,
             voiceSelectionReady: false,
-            speed: parseFloat(localStorage.getItem('speech_speed')) || 1,
+            voiceSettings: migrateLegacySpeed(readVoiceSettings()),
             speechContent: "",
             playbackProgress: null,
             buttonSpeechTextContent: "Paste and speech",
@@ -98,6 +105,7 @@ const appConfig = {
         window.addEventListener('keydown', this._onKeyDown)
         this._initFocusSpeakIdle()
         await services.configVoicesAsync()
+        this._migrateLegacyVoiceSpeed()
     },
     beforeUnmount() {
         window.removeEventListener('focus', this._onWindowFocus)
@@ -157,6 +165,18 @@ const appConfig = {
                 error: 'error'
             }
             return this.outputNotice ? icons[this.outputNotice.kind] || 'info' : 'info'
+        },
+        speed: {
+            get() {
+                return getVoiceSpeed(this.voiceSettings, this.voice ? this.voice.name : null)
+            },
+            set(value) {
+                const voiceName = this.voice ? this.voice.name : null
+                if (!voiceName) return
+                const next = setVoiceSpeed(this.voiceSettings, voiceName, value)
+                this.voiceSettings = next
+                writeVoiceSettings(next)
+            }
         },
         filteredVoices() {
             return filterVoices(this.sortedVoices, this.voiceFilter, lang => this.getLangGroupName(lang))
@@ -284,9 +304,6 @@ const appConfig = {
         voiceListOpen(val) {
             if (!val) this.voiceFilter = ''
         },
-        speed(val) {
-            localStorage.setItem('speech_speed', val)
-        },
         ignoreLinks(val) {
             localStorage.setItem('speech_ignore_links', val)
         },
@@ -299,9 +316,14 @@ const appConfig = {
         voice(val) {
             if (!this.voiceSelectionReady) return
             localStorage.setItem('speech_voice', val ? val.name : '')
+            this._migrateLegacyVoiceSpeed()
         }
     },
     methods: {
+        _migrateLegacyVoiceSpeed() {
+            const next = migrateLegacySpeed(this.voiceSettings, this.voice ? this.voice.name : null)
+            if (next !== this.voiceSettings) this.voiceSettings = next
+        },
         async speakNow() {
             const useCurrentContent = this.hasText && !services.isClipboardSpeechContentUnchanged()
             const result = useCurrentContent

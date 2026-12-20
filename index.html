@@ -394,13 +394,14 @@
 
                     <div class="flex flex-col gap-2">
                         <div class="flex items-center justify-between">
-                            <label for="speed" class="text-sm font-semibold t-text-label flex items-center gap-1.5">
+                            <label for="speed" class="text-sm font-semibold t-text-label flex items-center gap-1.5" title="Cada voz mantém a sua própria velocidade">
                                 <span class="material-symbols-rounded t-icon-accent text-lg">speed</span>
                                 <span>Velocidade</span>
+                                <span class="text-xs font-normal t-text-muted">(por voz)</span>
                             </label>
                             <output for="speed" class="text-sm font-extrabold t-icon-accent">{{ speed }}x</output>
                         </div>
-                        <input type="range" min="0.5" max="2" step="0.1" v-model="speed" name="speed" id="speed" class="cursor-pointer">
+                        <input type="range" min="0.5" max="2" step="0.1" v-model="speed" name="speed" id="speed" class="cursor-pointer" title="Cada voz mantém a sua própria velocidade">
                     </div>
                 </section>
 

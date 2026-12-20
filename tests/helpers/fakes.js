@@ -19,7 +19,8 @@ function getBrowserBundleCode() {
         `export { splitSpeechChunks } from ${JSON.stringify(path.join(JS_DIR, "app.speech-chunker.js"))}`,
         `export { speechEngine, services, outputMonitor } from ${JSON.stringify(path.join(JS_DIR, "app.services.js"))}`,
         `export { contentQueue, createContentFingerprint, CONTENT_QUEUE_STATUS } from ${JSON.stringify(path.join(JS_DIR, "app.content-queue.js"))}`,
-        `export { appConfig } from ${JSON.stringify(path.join(JS_DIR, "app.config.js"))}`
+        `export { appConfig } from ${JSON.stringify(path.join(JS_DIR, "app.config.js"))}`,
+        `export { DEFAULT_SPEED, VOICE_SETTINGS_KEY, LEGACY_SPEED_KEY, getVoiceSpeed, migrateLegacySpeed, normalizeSpeed, parseVoiceSettings, setVoiceSpeed } from ${JSON.stringify(path.join(JS_DIR, "app.voice-settings.js"))}`
     ].join("\n")
 
     const result = buildSync({
@@ -78,7 +79,7 @@ class FakeSpeechSynthesis {
 
     speak(utterance) {
         const probe = utterance.volume === 0
-        const entry = { text: utterance.text, probe, outcome: null }
+        const entry = { text: utterance.text, probe, outcome: null, rate: utterance.rate, voice: utterance.voice }
         this.log.push(entry)
 
         const behavior = this.behavior(entry)

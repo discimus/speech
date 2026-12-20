@@ -37,6 +37,29 @@ async function untilIdleWith(h, completedCount) {
     )
 }
 
+test("each utterance uses the voice and speed current at playback time", async t => {
+    const voiceA = { name: "Voz A", lang: "pt-BR" }
+    const voiceB = { name: "Voz B", lang: "en-US" }
+    const h = harness({ appOverrides: { voice: voiceA, speed: 1.4 } })
+    t.after(h.dispose)
+
+    await h.engine.speakText("Primeira fala.")
+    await untilIdleWith(h, 1)
+
+    const first = h.synth.log.filter(entry => !entry.probe)[0]
+    assert.equal(first.rate, 1.4)
+    assert.equal(first.voice, voiceA)
+
+    h.app.voice = voiceB
+    h.app.speed = 0.8
+    await h.engine.speakText("Second speech.")
+    await untilIdleWith(h, 2)
+
+    const second = h.synth.log.filter(entry => !entry.probe)[1]
+    assert.equal(second.rate, 0.8)
+    assert.equal(second.voice, voiceB)
+})
+
 test("1. output ready: speaks right away after a readiness probe, with no notice", async t => {
     const h = harness()
     t.after(h.dispose)

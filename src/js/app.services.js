@@ -277,14 +277,14 @@ const speechEngine = {
         if (!kind || app.outputNotice.kind === kind) app.outputNotice = null
     },
 
-    buildUtterance(content) {
+    buildUtterance(content, rate) {
         const app = this.app
         const utterance = new SpeechSynthesisUtterance(content)
         if (app && app.voice) {
             utterance.voice = app.voice
             utterance.lang = app.voice.lang
         }
-        utterance.rate = app ? app.speed : 1
+        utterance.rate = rate === undefined ? (app ? app.speed : 1) : rate
         return utterance
     },
 
@@ -538,7 +538,8 @@ const speechEngine = {
         this.currentUtteranceId = utteranceId
         const isCurrent = () => generation === this.generation && utteranceId === this.currentUtteranceId
 
-        const utterance = this.buildUtterance(chunk)
+        const rate = app ? app.speed : 1
+        const utterance = this.buildUtterance(chunk, rate)
         const startedAt = performance.now()
         let started = false
 
@@ -550,12 +551,12 @@ const speechEngine = {
             this.active = true
             this.setState(PLAYBACK.SPEAKING)
             if (app) app.statusMessage = "On"
-            this.armStallTimer(generation, utteranceId, chunk)
+            this.armStallTimer(generation, utteranceId, chunk, rate)
             notifySpeechActivity(app)
         }
 
         utterance.onboundary = () => {
-            if (isCurrent() && started) this.armStallTimer(generation, utteranceId, chunk)
+            if (isCurrent() && started) this.armStallTimer(generation, utteranceId, chunk, rate)
         }
 
         utterance.onend = () => {
@@ -615,9 +616,12 @@ const speechEngine = {
 
     // The browser exposes no playback position, so a stalled utterance is detected by
     // silence: no boundary/end event for longer than the chunk should take.
-    armStallTimer(generation, utteranceId, chunk) {
+    armStallTimer(generation, utteranceId, chunk, utteranceRate) {
         this.clearStallTimer()
-        const rate = Math.max(Number(this.app && this.app.speed) || 1, 0.1)
+        const rawRate = utteranceRate === undefined
+            ? (this.app && this.app.speed)
+            : utteranceRate
+        const rate = Math.max(Number(rawRate) || 1, 0.1)
         const expected = (chunk.length * this.timing.msPerChar) / rate
         const delay = Math.max(this.timing.stallMinMs, expected * 1.5 + this.timing.stallGraceMs)
 
