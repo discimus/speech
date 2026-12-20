@@ -63,6 +63,15 @@ test("queue pause action reflects idle, speaking and paused states", t => {
     assert.equal(manualPaused.accent, true)
 })
 
+test("replay control is only available while the current speech is active", t => {
+    const loaded = loadApp()
+    t.after(() => loaded.services.dispose())
+    const computed = loaded.appConfig.computed
+
+    assert.equal(computed.canReplayCurrent.call({ statusMessage: "On" }), true)
+    assert.equal(computed.canReplayCurrent.call({ statusMessage: "" }), false)
+})
+
 test("activeQueueItemId tracks the queue item currently speaking", t => {
     const loaded = loadApp()
     t.after(() => loaded.services.dispose())

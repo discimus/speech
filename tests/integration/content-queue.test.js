@@ -205,6 +205,102 @@ test("resume repeats only the interrupted chunk, not previous chunks", async t =
     assert.equal(synth.spoken.filter(part => part === chunks[2]).length, 1)
 })
 
+test("replaying the current item restarts it from its first chunk without touching the queue", async t => {
+    const synth = new FakeSpeechSynthesis()
+    const h = createHarness({ synth })
+    t.after(h.dispose)
+
+    const sentences = [1, 2, 3].map(n => `Frase ${n} ${"conteudo ".repeat(14)}${n}.`)
+    const text = sentences.join(" ")
+    const chunks = h.splitSpeechChunks(text)
+    assert.equal(chunks.length, 3)
+
+    let hangSecond = true
+    synth.behavior = entry => {
+        if (entry.probe) return "ok"
+        if (entry.text === chunks[1] && hangSecond) {
+            hangSecond = false
+            return "hang"
+        }
+        return "ok"
+    }
+
+    const item = h.queue.enqueue(text)
+    assert.equal(item.started, true)
+    assert.equal(h.queue.enqueue("Depois.").started, false)
+    await waitFor(
+        () => synth.completed.length === 1 && synth.spoken.length === 2 &&
+            h.engine.playbackState === "speaking",
+        { message: "second chunk speaking" }
+    )
+    assert.equal(h.engine.queue.index, 1)
+    assert.equal(h.queue.items[0].status, "speaking")
+
+    const feedback = []
+    const ctx = { showQueueFeedback: (message, kind) => feedback.push({ message, kind }) }
+    h.appConfig.methods.replayCurrent.call(ctx)
+
+    assert.equal(h.queue.items[0].status, "speaking", "item stays active during replay")
+    assert.equal(h.queue.items.length, 2, "replay does not add or remove queue entries")
+    assert.equal(h.app.playbackProgress.current, 1)
+    assert.deepEqual(feedback, [{ message: "Repetindo desde o início.", kind: "info" }])
+
+    await waitFor(
+        () => h.app.queueItems.every(entry => entry.status === "done") && synth.completed.length === 5,
+        { message: "replayed item and next item to finish" }
+    )
+    assert.deepEqual(synth.completed, [chunks[0], chunks[0], chunks[1], chunks[2], "Depois."])
+    assert.equal(h.engine.queue, null)
+})
+
+test("replaying works for immediate speech without queue items", async t => {
+    const synth = new FakeSpeechSynthesis()
+    const h = createHarness({ synth })
+    t.after(h.dispose)
+
+    let hangFirst = true
+    synth.behavior = entry => {
+        if (entry.probe) return "ok"
+        if (hangFirst) {
+            hangFirst = false
+            return "hang"
+        }
+        return "ok"
+    }
+
+    await h.engine.speakText("Fala imediata.")
+    await waitFor(
+        () => h.engine.playbackState === "speaking" && synth.spoken.length === 1,
+        { message: "immediate speech speaking" }
+    )
+    assert.equal(h.app.queueItems.length, 0)
+
+    assert.equal(h.services.replayCurrentSpeech(), true)
+    await waitFor(
+        () => synth.completed.includes("Fala imediata.") && h.engine.playbackState === "idle",
+        { message: "replayed immediate speech to finish" }
+    )
+    assert.equal(synth.spoken.filter(text => text === "Fala imediata.").length, 2)
+    assert.equal(h.app.queueItems.length, 0)
+})
+
+test("replay is rejected while idle or paused", async t => {
+    const h = createHarness()
+    t.after(h.dispose)
+
+    assert.equal(h.services.replayCurrentSpeech(), false)
+
+    h.queue.enqueue("Primeiro.")
+    await waitFor(() => h.engine.playbackState === "speaking")
+    assert.equal(h.queue.pauseQueue(), true)
+    assert.equal(h.services.replayCurrentSpeech(), false)
+    assert.equal(h.engine.playbackState, "paused")
+
+    assert.equal(h.queue.resumeQueue(), true)
+    await waitQueueFinished(h, 1)
+    assert.deepEqual(h.synth.completed, ["Primeiro."])
+})
+
 test("rewinding a completed item replays it and every following item in order", async t => {
     const h = createHarness()
     t.after(h.dispose)

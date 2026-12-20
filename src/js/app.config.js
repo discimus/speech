@@ -218,6 +218,9 @@ const appConfig = {
                 default: return { text: 'Pronto', tone: 'idle' }
             }
         },
+        canReplayCurrent() {
+            return this.statusMessage === 'On'
+        },
         queueRemainingCount() {
             return this.queueItems.filter(item => item.status === 'pending' || item.status === 'speaking').length
         },
@@ -340,6 +343,10 @@ const appConfig = {
                 ? services.speakCurrentContent({ enqueue: true })
                 : await services.speechAsync({ enqueue: true })
             this._handleQueueResult(result)
+        },
+        replayCurrent() {
+            if (!services.replayCurrentSpeech()) return
+            this.showQueueFeedback('Repetindo desde o início.', 'info')
         },
         stop() {
             services.abort()

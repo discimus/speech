@@ -261,6 +261,33 @@ const speechEngine = {
         return true
     },
 
+    // Restarts the current request from its first chunk without changing queue history.
+    // The current contentQueue item stays "speaking" until the replay finishes normally.
+    replayCurrent() {
+        if (!this.queue || this.paused) return false
+        const generation = ++this.generation
+        this.cancelWait()
+        this.clearStartTimer()
+        this.clearStallTimer()
+        this.invalidateUtterance()
+        this.recoveries = 0
+        this.active = true
+        this.clearNotice()
+        this.queue.index = 0
+        if (this.app) {
+            this.app.playbackProgress = this.queue.chunks.length > 1
+                ? { current: 1, total: this.queue.chunks.length }
+                : null
+        }
+        this.setState(PLAYBACK.PROBING)
+        window.speechSynthesis.cancel()
+        settleAfterCancel().then(() => {
+            if (generation !== this.generation) return
+            this.runQueue(generation)
+        })
+        return true
+    },
+
     setState(state) {
         this.playbackState = state
         if (this.app) this.app.playbackState = state
@@ -443,6 +470,7 @@ const speechEngine = {
             probe: attempt => this.probeOutput({ force: attempt > 0 }),
             onWaiting: reason => {
                 if (generation !== this.generation) return
+                if (this.app) this.app.statusMessage = ""
                 this.setState(PLAYBACK.WAITING)
                 this.setNotice("waiting", describeOutputWait(reason, monitor.getTarget()), {
                     canPlayDefault: true,
@@ -477,6 +505,7 @@ const speechEngine = {
 
     handleOutputTimeout(generation, outcome) {
         const app = this.app
+        if (app) app.statusMessage = ""
         const policy = app && app.outputPolicy ? app.outputPolicy : OUTPUT_POLICY.NOTIFY
         const target = this.monitor ? this.monitor.getTarget() : null
         const seconds = Math.round(this.outputWaitMs() / 1000)
@@ -908,6 +937,9 @@ const services = {
     },
     rewindQueuedContent(id) {
         return contentQueue.rewindItem(id)
+    },
+    replayCurrentSpeech() {
+        return speechEngine.replayCurrent()
     },
     clearAllQueuedContent() {
         contentQueue.reset()

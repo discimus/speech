@@ -296,10 +296,16 @@
                 </section>
 
                 <section class="flex flex-col gap-2">
-                    <div class="flex items-center justify-between gap-3 text-xs font-semibold">
+                    <div class="playback-status-row flex items-center justify-between gap-3 text-xs font-semibold">
                         <div class="flex items-center gap-2 min-w-0">
                             <span :class="'status-dot status-' + playbackStatus.tone" aria-hidden="true"></span>
-                            <span class="t-text-label" aria-live="polite">{{ playbackStatus.text }}</span>
+                            <span class="t-text-label min-w-0" aria-live="polite">{{ playbackStatus.text }}</span>
+                            <button v-if="canReplayCurrent" type="button" @click="replayCurrent"
+                                class="queue-item-action status-replay-btn t-chip t-chip-hover shrink-0"
+                                title="Repetir a leitura atual desde o início"
+                                aria-label="Repetir a leitura atual desde o início">
+                                <span class="material-symbols-rounded text-lg select-none" aria-hidden="true">replay</span>
+                            </button>
                         </div>
                         <span v-if="queueRemainingCount > 0" class="t-text-muted whitespace-nowrap">{{ queueRemainingCount }} na fila</span>
                     </div>
