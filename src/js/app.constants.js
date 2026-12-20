@@ -6,7 +6,8 @@ const PLAYBACK = Object.freeze({
     WAITING: "waiting",
     SPEAKING: "speaking",
     PAUSED: "paused",
-    BLOCKED: "blocked"
+    BLOCKED: "blocked",
+    RETRYING: "retrying"
 })
 
 const OUTPUT_POLICY = Object.freeze({

@@ -22,6 +22,7 @@ const contentQueue = {
     engine: null,
     items: [],
     activeId: null,
+    lastFailedId: null,
     paused: false,
     nextId: 1,
     unsubscribeFinish: null,
@@ -38,6 +39,7 @@ const contentQueue = {
         }
         this.items = []
         this.activeId = null
+        this.lastFailedId = null
         this.paused = false
         this.nextId = 1
         this.publish()
@@ -168,6 +170,12 @@ const contentQueue = {
             item.error = null
         }
         this.activeId = null
+        if (this.lastFailedId !== null) {
+            this.lastFailedId = null
+            if (this.engine && typeof this.engine.discardFailedSpeech === "function") {
+                this.engine.discardFailedSpeech()
+            }
+        }
 
         if (this.engine && (hadActive || this.engine.isActive())) {
             this.engine.abort()
@@ -192,6 +200,7 @@ const contentQueue = {
         }
 
         this.activeId = next.id
+        this.lastFailedId = null
         next.status = CONTENT_QUEUE_STATUS.SPEAKING
         next.error = null
         this.publish()
@@ -248,6 +257,7 @@ const contentQueue = {
         } else {
             active.status = CONTENT_QUEUE_STATUS.ERROR
             active.error = outcome.reason || "failed"
+            this.lastFailedId = active.id
         }
         this.activeId = null
 
@@ -268,6 +278,12 @@ const contentQueue = {
             this.items.splice(index, 0, removed)
             return false
         }
+        if (this.lastFailedId === removed.id) {
+            this.lastFailedId = null
+            if (this.engine && typeof this.engine.discardFailedSpeech === "function") {
+                this.engine.discardFailedSpeech()
+            }
+        }
         if (this.paused && !this.hasPending() && !this.keepPauseWithActiveWork() && this.activeId === null) {
             this.paused = false
         }
@@ -279,6 +295,12 @@ const contentQueue = {
     retryItem(id) {
         const item = this.items.find(entry => entry.id === id)
         if (!item || item.status !== CONTENT_QUEUE_STATUS.ERROR) return false
+        if (this.lastFailedId === id) {
+            this.lastFailedId = null
+            if (this.engine && typeof this.engine.discardFailedSpeech === "function") {
+                this.engine.discardFailedSpeech()
+            }
+        }
         item.status = CONTENT_QUEUE_STATUS.PENDING
         item.error = null
         this.publish()
@@ -292,6 +314,12 @@ const contentQueue = {
             item.status === CONTENT_QUEUE_STATUS.SPEAKING ||
             item.status === CONTENT_QUEUE_STATUS.DONE
         )
+        if (this.lastFailedId !== null && !this.items.some(item => item.id === this.lastFailedId)) {
+            this.lastFailedId = null
+            if (this.engine && typeof this.engine.discardFailedSpeech === "function") {
+                this.engine.discardFailedSpeech()
+            }
+        }
         const hadPause = this.paused
         if (this.paused && !this.hasPending() && !this.keepPauseWithActiveWork() && this.activeId === null) {
             this.paused = false
@@ -303,6 +331,7 @@ const contentQueue = {
         const changed = this.items.length > 0 || this.activeId !== null || this.paused
         this.items = []
         this.activeId = null
+        this.lastFailedId = null
         this.paused = false
         if (changed) this.publish()
     }

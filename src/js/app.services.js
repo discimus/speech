@@ -117,15 +117,19 @@ const SPEECH_MIN_START_TIMEOUT_MS = 1200
 const SPEECH_MAX_START_TIMEOUT_MS = 5000
 const SPEECH_MAX_RETRIES = 1
 const SPEECH_MAX_RECOVERIES = 3
+const SPEECH_MAX_FAILURE_RETRIES = 1
 
 const SPEECH_TIMING = Object.freeze({
     probeTtlMs: 30000,
     msPerChar: 90,
     stallMinMs: 8000,
-    stallGraceMs: 3000
+    stallGraceMs: 3000,
+    retryBaseMs: 400,
+    retryMaxMs: 1200
 })
 
 const DEVICE_SPEECH_ERRORS = ["audio-hardware", "audio-busy"]
+const TRANSIENT_SPEECH_ERRORS = ["synthesis-failed", "network", "network-timeout"]
 
 function notifySpeechActivity(app) {
     if (app && typeof app.notifySpeechActivity === "function") {
@@ -176,9 +180,12 @@ const speechEngine = {
     playbackState: PLAYBACK.IDLE,
     queue: null,
     recoveries: 0,
+    failureRetries: 0,
+    lastFailedContent: null,
     waitController: null,
     startTimer: null,
     stallTimer: null,
+    retryTimer: null,
     startBaseline: 0,
     utteranceSeq: 0,
     currentUtteranceId: 0,
@@ -234,6 +241,7 @@ const speechEngine = {
         this.cancelWait()
         this.clearStartTimer()
         this.clearStallTimer()
+        this.clearRetryTimer()
         this.invalidateUtterance()
         window.speechSynthesis.cancel()
         this.active = true
@@ -249,6 +257,8 @@ const speechEngine = {
         const generation = ++this.generation
         this.paused = false
         this.recoveries = 0
+        this.failureRetries = 0
+        this.clearRetryTimer()
         this.active = true
         this.clearNotice()
         if (this.app) this.app.statusMessage = ""
@@ -269,8 +279,10 @@ const speechEngine = {
         this.cancelWait()
         this.clearStartTimer()
         this.clearStallTimer()
+        this.clearRetryTimer()
         this.invalidateUtterance()
         this.recoveries = 0
+        this.failureRetries = 0
         this.active = true
         this.clearNotice()
         this.queue.index = 0
@@ -339,6 +351,13 @@ const speechEngine = {
         if (this.stallTimer !== null) {
             clearTimeout(this.stallTimer)
             this.stallTimer = null
+        }
+    },
+
+    clearRetryTimer() {
+        if (this.retryTimer !== null) {
+            clearTimeout(this.retryTimer)
+            this.retryTimer = null
         }
     },
 
@@ -424,9 +443,12 @@ const speechEngine = {
         this.cancelWait()
         this.clearStartTimer()
         this.clearStallTimer()
+        this.clearRetryTimer()
         this.invalidateUtterance()
         this.queue = null
         this.recoveries = 0
+        this.failureRetries = 0
+        this.lastFailedContent = null
         this.paused = false
         this.active = true
         this.clearNotice()
@@ -441,7 +463,7 @@ const speechEngine = {
         if (chunks.length === 0) return
 
         const generation = this.beginRequest()
-        this.queue = { chunks, index: 0 }
+        this.queue = { chunks, index: 0, content }
 
         window.speechSynthesis.cancel()
         await settleAfterCancel()
@@ -536,7 +558,9 @@ const speechEngine = {
 
         const generation = ++this.generation
         this.cancelWait()
+        this.clearRetryTimer()
         this.recoveries = 0
+        this.failureRetries = 0
         this.active = true
         this.setNotice("fallback", "Reproduzindo na saída padrão do sistema.")
 
@@ -593,6 +617,7 @@ const speechEngine = {
             this.clearStartTimer()
             this.clearStallTimer()
             this.recoveries = 0
+            this.failureRetries = 0
             queue.index++
             if (queue.index >= queue.chunks.length) {
                 this.finishPlayback(generation)
@@ -605,12 +630,15 @@ const speechEngine = {
             if (!isCurrent()) return
             this.clearStartTimer()
             this.clearStallTimer()
-            if (DEVICE_SPEECH_ERRORS.includes(event && event.error)) {
+            const code = (event && event.error) || "speech-error"
+            if (DEVICE_SPEECH_ERRORS.includes(code)) {
                 this.recoverCurrentChunk(generation)
+            } else if (TRANSIENT_SPEECH_ERRORS.includes(code)) {
+                this.retryCurrentChunk(generation, code)
             } else {
                 this.finishPlayback(generation, {
                     status: "failed",
-                    reason: (event && event.error) || "speech-error"
+                    reason: code
                 })
             }
         }
@@ -661,6 +689,55 @@ const speechEngine = {
         }, delay)
     },
 
+    // Transient synthesis failure: retry the current chunk a bounded number of times
+    // with a short backoff. Permanent errors and user cancellations never reach here.
+    retryCurrentChunk(generation, reason) {
+        if (generation !== this.generation || !this.queue) return
+        this.clearStartTimer()
+        this.clearStallTimer()
+        this.clearRetryTimer()
+        this.invalidateUtterance()
+
+        if (this.failureRetries >= SPEECH_MAX_FAILURE_RETRIES) {
+            window.speechSynthesis.cancel()
+            this.finishPlayback(generation, { status: "failed", reason })
+            return
+        }
+
+        this.failureRetries++
+        this.active = true
+        if (this.app) this.app.statusMessage = ""
+        this.setState(PLAYBACK.RETRYING)
+
+        const delay = Math.min(
+            this.timing.retryBaseMs * Math.pow(2, this.failureRetries - 1),
+            this.timing.retryMaxMs
+        )
+        this.retryTimer = setTimeout(() => {
+            this.retryTimer = null
+            if (generation !== this.generation) return
+            window.speechSynthesis.cancel()
+            settleAfterCancel().then(() => {
+                if (generation !== this.generation) return
+                this.runQueue(generation)
+            })
+        }, delay)
+    },
+
+    discardFailedSpeech() {
+        this.lastFailedContent = null
+        this.clearNotice("error")
+    },
+
+    // Manual retry for failed speech that is not represented by a queue item.
+    retryLastFailed() {
+        const content = this.lastFailedContent
+        if (!content) return false
+        this.lastFailedContent = null
+        this.speakText(content).catch(e => console.log(e))
+        return true
+    },
+
     // Interrupted mid-chunk (device error, output lost, stall): re-run the same chunk
     // once the output is ready again. Text already completed is never repeated.
     recoverCurrentChunk(generation) {
@@ -668,12 +745,12 @@ const speechEngine = {
 
         this.clearStartTimer()
         this.clearStallTimer()
+        this.clearRetryTimer()
         this.invalidateUtterance()
 
         if (this.recoveries >= SPEECH_MAX_RECOVERIES) {
             window.speechSynthesis.cancel()
             this.finishPlayback(generation, { status: "failed", reason: "recovery-exhausted" })
-            this.setNotice("error", "Não foi possível retomar a leitura. Verifique a saída de áudio e tente novamente.")
             return
         }
 
@@ -689,16 +766,28 @@ const speechEngine = {
         })
     },
 
+    showFailureNotice(reason) {
+        if (reason === "recovery-exhausted") {
+            this.setNotice("error", "Não foi possível retomar a leitura. Verifique a saída de áudio e tente novamente.", { canRetry: true })
+            return
+        }
+        this.setNotice("error", "Não foi possível reproduzir o áudio. Tente novamente.", { canRetry: true })
+    },
+
     finishPlayback(generation, result = { status: "completed" }) {
         if (generation !== this.generation) return
         this.clearStartTimer()
         this.clearStallTimer()
+        this.clearRetryTimer()
         this.invalidateUtterance()
+        const failed = result && result.status === "failed"
+        if (failed && this.queue) this.lastFailedContent = this.queue.content
         this.queue = null
         this.active = false
         this.paused = false
         this.setState(PLAYBACK.IDLE)
         if (this.app) this.app.statusMessage = ""
+        if (failed) this.showFailureNotice(result.reason)
         notifySpeechActivity(this.app)
         this.emitFinish(result)
     },
@@ -708,8 +797,11 @@ const speechEngine = {
         this.cancelWait()
         this.clearStartTimer()
         this.clearStallTimer()
+        this.clearRetryTimer()
         this.invalidateUtterance()
         this.queue = null
+        this.failureRetries = 0
+        this.lastFailedContent = null
         this.active = false
         this.paused = false
         this.setState(PLAYBACK.IDLE)
@@ -940,6 +1032,14 @@ const services = {
     },
     replayCurrentSpeech() {
         return speechEngine.replayCurrent()
+    },
+    retryLastFailedSpeech() {
+        const failedId = contentQueue.lastFailedId
+        if (failedId !== null && failedId !== undefined) {
+            const failed = contentQueue.items.find(item => item.id === failedId && item.status === "error")
+            if (failed) return contentQueue.retryItem(failedId)
+        }
+        return speechEngine.retryLastFailed()
     },
     clearAllQueuedContent() {
         contentQueue.reset()

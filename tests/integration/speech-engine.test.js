@@ -60,6 +60,91 @@ test("each utterance uses the voice and speed current at playback time", async t
     assert.equal(second.voice, voiceB)
 })
 
+test("transient speech errors are retried once per chunk and recover automatically", async t => {
+    const synth = new FakeSpeechSynthesis()
+    const h = harness({ synth, engineTiming: { retryBaseMs: 5, retryMaxMs: 10 } })
+    t.after(h.dispose)
+
+    const text = threeChunkText()
+    const [c1, c2, c3] = h.splitSpeechChunks(text)
+    let c2Attempts = 0
+    let c3Attempts = 0
+    synth.behavior = entry => {
+        if (entry.probe) return "ok"
+        if (entry.text === c2 && c2Attempts++ === 0) return "synthesis-failed"
+        if (entry.text === c3 && c3Attempts++ === 0) return "network"
+        return "ok"
+    }
+
+    await h.engine.speakText(text)
+    await untilIdleWith(h, 3)
+
+    assert.deepEqual(synth.completed, [c1, c2, c3])
+    assert.equal(synth.spoken.filter(x => x === c2).length, 2)
+    assert.equal(synth.spoken.filter(x => x === c3).length, 2, "retry budget resets after each successful chunk")
+    assert.equal(h.app.outputNotice, null)
+})
+
+test("persistent transient errors fail after one automatic retry and offer manual retry", async t => {
+    const synth = new FakeSpeechSynthesis()
+    const h = harness({ synth, engineTiming: { retryBaseMs: 5, retryMaxMs: 10 } })
+    t.after(h.dispose)
+
+    let fail = true
+    synth.behavior = entry => (!entry.probe && fail ? "synthesis-failed" : "ok")
+
+    await h.engine.speakText("Fala que falha.")
+    await waitFor(
+        () => h.app.outputNotice && h.app.outputNotice.kind === "error" && h.engine.playbackState === "idle",
+        { message: "error notice after automatic retry" }
+    )
+
+    assert.equal(synth.spoken.filter(x => x === "Fala que falha.").length, 2, "initial attempt plus one automatic retry")
+    assert.equal(h.app.outputNotice.canRetry, true)
+    assert.deepEqual(synth.completed, [])
+
+    fail = false
+    h.appConfig.methods.retryFailedSpeech.call({})
+    await untilIdleWith(h, 1)
+    assert.deepEqual(synth.completed, ["Fala que falha."])
+    assert.equal(h.app.outputNotice, null)
+})
+
+test("permanent speech errors are not retried automatically", async t => {
+    const synth = new FakeSpeechSynthesis()
+    const h = harness({ synth, engineTiming: { retryBaseMs: 5, retryMaxMs: 10 } })
+    t.after(h.dispose)
+
+    synth.behavior = entry => (!entry.probe ? "voice-unavailable" : "ok")
+
+    await h.engine.speakText("Voz indisponível.")
+    await waitFor(
+        () => h.app.outputNotice && h.app.outputNotice.kind === "error" && h.engine.playbackState === "idle",
+        { message: "permanent error notice" }
+    )
+
+    assert.equal(synth.spoken.filter(x => x === "Voz indisponível.").length, 1)
+    assert.equal(h.app.outputNotice.canRetry, true)
+})
+
+test("stopping during a pending automatic retry cancels it without speaking again", async t => {
+    const synth = new FakeSpeechSynthesis()
+    const h = harness({ synth, engineTiming: { retryBaseMs: 80, retryMaxMs: 160 } })
+    t.after(h.dispose)
+
+    synth.behavior = entry => (!entry.probe ? "network-timeout" : "ok")
+
+    await h.engine.speakText("Cancela.")
+    await waitFor(() => h.engine.playbackState === "retrying", { message: "waiting for automatic retry" })
+
+    h.services.abort()
+    await delay(180)
+
+    assert.equal(synth.spoken.filter(x => x === "Cancela.").length, 1)
+    assert.equal(h.engine.playbackState, "idle")
+    assert.equal(h.app.outputNotice, null)
+})
+
 test("1. output ready: speaks right away after a readiness probe, with no notice", async t => {
     const h = harness()
     t.after(h.dispose)

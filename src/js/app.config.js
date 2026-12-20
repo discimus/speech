@@ -215,6 +215,7 @@ const appConfig = {
                 case 'waiting': return { text: 'Aguardando dispositivo de saída', tone: 'warning' }
                 case 'blocked': return { text: 'Bloqueado: escolha uma ação', tone: 'danger' }
                 case 'paused': return { text: 'Leitura pausada', tone: 'warning' }
+                case 'retrying': return { text: 'Tentando novamente…', tone: 'warning' }
                 default: return { text: 'Pronto', tone: 'idle' }
             }
         },
@@ -256,7 +257,7 @@ const appConfig = {
         },
         isPlaying() {
             return this.statusMessage === 'On' ||
-                ['probing', 'waiting', 'paused', 'blocked'].includes(this.playbackState) ||
+                ['probing', 'waiting', 'paused', 'blocked', 'retrying'].includes(this.playbackState) ||
                 this.queueItems.some(item => item.status === 'speaking') ||
                 (this.queuePaused && this.queuePendingCount > 0)
         },
@@ -397,7 +398,11 @@ const appConfig = {
             services.removeQueuedContent(item.id)
         },
         retryQueueItem(item) {
-            services.retryQueuedContent(item.id)
+            if (services.retryQueuedContent(item.id)) services.dismissOutputNotice()
+        },
+        retryFailedSpeech() {
+            if (!services.retryLastFailedSpeech()) return
+            services.dismissOutputNotice()
         },
         rewindQueueItem(item) {
             const result = services.rewindQueuedContent(item.id)
@@ -521,6 +526,7 @@ const appConfig = {
                 }
                 if (this.playbackState === 'waiting') return 'Aguardando dispositivo de saída'
                 if (this.playbackState === 'blocked') return 'Bloqueado — escolha uma opção'
+                if (this.playbackState === 'retrying') return 'Tentando novamente…'
                 if (this.playbackState === 'probing') return 'Verificando saída'
                 return this.progressLabel ? 'Reproduzindo · ' + this.progressLabel : 'Reproduzindo agora'
             }

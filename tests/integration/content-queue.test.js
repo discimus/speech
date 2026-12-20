@@ -463,6 +463,60 @@ test("blank content is ignored and counts as empty", async t => {
     assert.deepEqual(h.synth.log, [])
 })
 
+test("pausing during an automatic retry holds the item and resume finishes it", async t => {
+    const synth = new FakeSpeechSynthesis()
+    const h = createHarness({ synth, engineTiming: { retryBaseMs: 80, retryMaxMs: 160 } })
+    t.after(h.dispose)
+
+    let failFirst = true
+    synth.behavior = entry => {
+        if (entry.probe) return "ok"
+        if (entry.text === "Recupera." && failFirst) {
+            failFirst = false
+            return "synthesis-failed"
+        }
+        return "ok"
+    }
+
+    h.queue.enqueue("Recupera.")
+    await waitFor(() => h.engine.playbackState === "retrying", { message: "automatic retry pending" })
+    assert.equal(h.app.queueItems[0].status, "speaking", "item stays active during automatic retry")
+
+    assert.equal(h.queue.pauseQueue(), true)
+    await delay(180)
+    assert.deepEqual(synth.completed, [])
+
+    assert.equal(h.queue.resumeQueue(), true)
+    await waitQueueFinished(h, 1)
+    assert.deepEqual(synth.completed, ["Recupera."])
+    assert.equal(h.app.outputNotice, null)
+})
+
+test("queue failure after automatic retry offers manual retry and resumes the queue", async t => {
+    const synth = new FakeSpeechSynthesis()
+    const h = createHarness({ synth, engineTiming: { retryBaseMs: 5, retryMaxMs: 10 } })
+    t.after(h.dispose)
+
+    let fail = true
+    synth.behavior = entry => (!entry.probe && fail && entry.text === "Falha." ? "network" : "ok")
+
+    h.queue.enqueue("Falha.")
+    h.queue.enqueue("Depois.")
+    await waitFor(
+        () => h.app.queueItems[0].status === "error" && h.app.outputNotice && h.app.outputNotice.kind === "error",
+        { message: "queue item error after automatic retry" }
+    )
+    assert.equal(synth.spoken.filter(x => x === "Falha.").length, 2, "initial attempt plus one automatic retry")
+    assert.equal(h.app.outputNotice.canRetry, true)
+    assert.equal(h.app.queueItems[1].status, "pending")
+
+    fail = false
+    h.appConfig.methods.retryFailedSpeech.call({})
+    await waitQueueFinished(h, 2)
+    assert.deepEqual(synth.completed, ["Falha.", "Depois."])
+    assert.equal(h.app.outputNotice, null)
+})
+
 test("a failed item pauses the queue and keeps the next item pending; retry resumes both", async t => {
     const synth = new FakeSpeechSynthesis()
     const h = createHarness({ synth })

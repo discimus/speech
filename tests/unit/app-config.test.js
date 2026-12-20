@@ -63,6 +63,33 @@ test("queue pause action reflects idle, speaking and paused states", t => {
     assert.equal(manualPaused.accent, true)
 })
 
+test("retrying state is exposed as a warning status while playback stays active", t => {
+    const loaded = loadApp()
+    t.after(() => loaded.services.dispose())
+    const computed = loaded.appConfig.computed
+
+    const status = computed.playbackStatus.call({
+        statusMessage: "",
+        queuePaused: false,
+        queuePendingCount: 0,
+        playbackState: "retrying"
+    })
+    assert.equal(status.text, "Tentando novamente…")
+    assert.equal(status.tone, "warning")
+
+    assert.equal(computed.isPlaying.call({
+        statusMessage: "",
+        playbackState: "retrying",
+        queueItems: [],
+        queuePaused: false,
+        queuePendingCount: 0
+    }), true)
+    assert.equal(
+        loaded.appConfig.methods.queueItemStatusLabel.call({ playbackState: "retrying" }, { status: "speaking" }),
+        "Tentando novamente…"
+    )
+})
+
 test("replay control is only available while the current speech is active", t => {
     const loaded = loadApp()
     t.after(() => loaded.services.dispose())

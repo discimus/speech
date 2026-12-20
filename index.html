@@ -605,6 +605,10 @@
                     <span>{{ outputNotice.message }}</span>
                 </div>
                 <div class="flex flex-row flex-wrap justify-end gap-2">
+                    <button type="button" v-if="outputNotice.canRetry" @click="retryFailedSpeech"
+                        class="btn-primary !min-h-0 !py-1.5 !px-3 text-xs">
+                        Tentar novamente
+                    </button>
                     <button type="button" v-if="outputNotice.canPlayDefault" @click="playOnDefaultOutput"
                         class="btn-secondary !min-h-0 !py-1.5 !px-3 text-xs">
                         Tocar na saída padrão
@@ -613,7 +617,7 @@
                         class="btn-danger !min-h-0 !py-1.5 !px-3 text-xs">
                         Cancelar
                     </button>
-                    <button type="button" v-else @click="dismissOutputNotice"
+                    <button type="button" v-if="!outputNotice.canCancel" @click="dismissOutputNotice"
                         class="btn-secondary !min-h-0 !py-1.5 !px-3 text-xs">
                         Fechar
                     </button>
