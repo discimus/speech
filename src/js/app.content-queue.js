@@ -190,7 +190,7 @@ const contentQueue = {
         return { ok: true, item: { ...target }, started, targetIndex }
     },
 
-    startNext() {
+    startNext({ cueBeforeStart = false } = {}) {
         if (this.activeId || this.paused) return false
 
         const next = this.items.find(item => item.status === CONTENT_QUEUE_STATUS.PENDING)
@@ -207,7 +207,7 @@ const contentQueue = {
 
         let request
         try {
-            request = this.engine.speakText(next.text)
+            request = this.engine.speakText(next.text, { cueBeforeStart })
         } catch (error) {
             console.log(error)
             this.failActive(next.id, "exception")
@@ -262,7 +262,9 @@ const contentQueue = {
         this.activeId = null
 
         if (outcome.status === "completed") {
-            if (this.startNext()) return
+            // Only a normal completion followed by another item is a paragraph
+            // transition. Starts, rewinds and retries never cue.
+            if (this.startNext({ cueBeforeStart: outcome.cueNextItem === true })) return
         }
         if (this.paused && !this.hasPending() && !this.keepPauseWithActiveWork() && this.activeId === null) {
             this.paused = false

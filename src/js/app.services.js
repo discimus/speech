@@ -5,6 +5,7 @@ import { normalizeSpeechContent } from "./app.text.js"
 import { segmentTextForSpeech } from "./app.text-segmenter.js"
 import { stripLinksForSpeech } from "./app.links.js"
 import { contentQueue, createContentFingerprint } from "./app.content-queue.js"
+import { soundCues } from "./app.sound-cues.js"
 
 function speechPartsFor(app, rawText) {
     let text = String(rawText ?? "")
@@ -125,7 +126,10 @@ const SPEECH_TIMING = Object.freeze({
     stallMinMs: 8000,
     stallGraceMs: 3000,
     retryBaseMs: 400,
-    retryMaxMs: 1200
+    retryMaxMs: 1200,
+    // A cue only marks a transition after an item long enough for the listener to
+    // have lost their place; rapid, short items would otherwise turn into chatter.
+    paragraphCueMinSpeechMs: 2000
 })
 
 const DEVICE_SPEECH_ERRORS = ["audio-hardware", "audio-busy"]
@@ -187,6 +191,7 @@ const speechEngine = {
     stallTimer: null,
     retryTimer: null,
     startBaseline: 0,
+    speechStartedAt: 0,
     utteranceSeq: 0,
     currentUtteranceId: 0,
     probeEpoch: 0,
@@ -238,6 +243,7 @@ const speechEngine = {
         if (!this.queue) return false
         if (this.paused && this.playbackState === PLAYBACK.PAUSED) return true
         this.generation++
+        soundCues.stop()
         this.cancelWait()
         this.clearStartTimer()
         this.clearStallTimer()
@@ -276,6 +282,7 @@ const speechEngine = {
     replayCurrent({ fromStart = true } = {}) {
         if (!this.queue || this.paused) return false
         const generation = ++this.generation
+        soundCues.stop()
         this.cancelWait()
         this.clearStartTimer()
         this.clearStallTimer()
@@ -307,9 +314,24 @@ const speechEngine = {
     },
 
     setState(state) {
+        if (this.playbackState === PLAYBACK.SPEAKING && state !== PLAYBACK.SPEAKING) {
+            this.accumulateSpeechTime()
+        }
         this.playbackState = state
+        if (state === PLAYBACK.SPEAKING && this.speechStartedAt === 0) {
+            this.speechStartedAt = performance.now()
+        }
         if (this.app) this.app.playbackState = state
         if (state === PLAYBACK.IDLE && this.app) this.app.playbackProgress = null
+    },
+
+    // Only audible speech counts; pauses, waits and retries must not inflate the item's
+    // duration, which decides whether the next paragraph gets a cue.
+    accumulateSpeechTime(now = performance.now()) {
+        if (this.speechStartedAt <= 0) return
+        const elapsed = Math.max(0, now - this.speechStartedAt)
+        if (this.queue) this.queue.speechMs = (this.queue.speechMs || 0) + elapsed
+        this.speechStartedAt = 0
     },
 
     setNotice(kind, message, extra = {}) {
@@ -451,6 +473,8 @@ const speechEngine = {
         this.clearStallTimer()
         this.clearRetryTimer()
         this.invalidateUtterance()
+        this.accumulateSpeechTime()
+        soundCues.stop()
         this.queue = null
         this.recoveries = 0
         this.failureRetries = 0
@@ -462,14 +486,20 @@ const speechEngine = {
         return generation
     },
 
-    async speakText(content) {
+    async speakText(content, options = {}) {
         if (!content || content.trim().length === 0) return
 
         const chunks = splitSpeechChunks(content)
         if (chunks.length === 0) return
 
         const generation = this.beginRequest()
-        this.queue = { chunks, index: 0, content }
+        this.queue = {
+            chunks,
+            index: 0,
+            content,
+            speechMs: 0,
+            cuePending: options.cueBeforeStart === true
+        }
 
         window.speechSynthesis.cancel()
         await settleAfterCancel()
@@ -525,10 +555,30 @@ const speechEngine = {
 
         if (outcome.status === "ready") {
             this.clearNotice("waiting")
-            this.playCurrent(generation, 0)
+            await this.beginPlayback(generation)
         } else if (outcome.status === "timeout") {
             this.handleOutputTimeout(generation, outcome)
         }
+    },
+
+    // Plays the paragraph cue once per eligible transition, only after the output gate
+    // is ready and always before the first utterance of this request. The pending flag
+    // is consumed here so resumes, retries, recoveries and later chunks never cue again.
+    async beginPlayback(generation) {
+        const queue = this.queue
+        if (!queue || generation !== this.generation) return
+
+        const shouldCue = queue.cuePending === true
+        queue.cuePending = false
+        if (shouldCue && (!this.app || this.app.paragraphCue !== false)) {
+            try {
+                await soundCues.play("paragraph")
+            } catch (e) {
+                console.log(e)
+            }
+            if (generation !== this.generation || this.queue !== queue) return
+        }
+        this.playCurrent(generation, 0)
     },
 
     handleOutputTimeout(generation, outcome) {
@@ -541,7 +591,7 @@ const speechEngine = {
 
         if (policy === OUTPUT_POLICY.DEFAULT) {
             this.setNotice("fallback", `${detail} Reproduzindo na saída padrão do sistema.`)
-            this.playCurrent(generation, 0)
+            this.beginPlayback(generation).catch(e => console.log(e))
             return
         }
 
@@ -573,7 +623,7 @@ const speechEngine = {
         window.speechSynthesis.cancel()
         settleAfterCancel().then(() => {
             if (generation !== this.generation) return
-            this.playCurrent(generation, 0)
+            this.beginPlayback(generation).catch(e => console.log(e))
         })
     },
 
@@ -786,26 +836,54 @@ const speechEngine = {
         this.clearStallTimer()
         this.clearRetryTimer()
         this.invalidateUtterance()
-        const failed = result && result.status === "failed"
-        if (failed && this.queue) this.lastFailedContent = this.queue.content
+        this.accumulateSpeechTime()
+        const finishedQueue = this.queue
+        const speechMs = finishedQueue ? finishedQueue.speechMs || 0 : 0
+        const status = result && result.status ? result.status : "completed"
+        const failed = status === "failed"
+        if (failed && finishedQueue) this.lastFailedContent = finishedQueue.content
         this.queue = null
+        this.speechStartedAt = 0
         this.active = false
         this.paused = false
         this.setState(PLAYBACK.IDLE)
         if (this.app) this.app.statusMessage = ""
         if (failed) this.showFailureNotice(result.reason)
         notifySpeechActivity(this.app)
-        this.emitFinish(result)
+        this.emitFinish({
+            ...(result || {}),
+            status,
+            speechMs,
+            cueNextItem: status === "completed" && speechMs >= this.timing.paragraphCueMinSpeechMs
+        })
+        if (status === "completed" && generation === this.generation) {
+            this.scheduleReadingEndCue(generation)
+        }
+    },
+
+    // Finish listeners start the next item synchronously, advancing the generation;
+    // in that case no cue is scheduled at all. When the reading really ended, one
+    // microtask lets any asynchronous hand-off run first, then the cue plays once the
+    // engine is idle. A new request stops it.
+    scheduleReadingEndCue(generation) {
+        if (this.app && this.app.readingEndCue === false) return
+        Promise.resolve().then(() => {
+            if (generation !== this.generation) return
+            soundCues.playReadingEnd().catch(() => { })
+        })
     },
 
     abort() {
         this.generation++
+        soundCues.stop()
         this.cancelWait()
         this.clearStartTimer()
         this.clearStallTimer()
         this.clearRetryTimer()
         this.invalidateUtterance()
+        this.accumulateSpeechTime()
         this.queue = null
+        this.speechStartedAt = 0
         this.failureRetries = 0
         this.lastFailedContent = null
         this.active = false
@@ -815,7 +893,7 @@ const speechEngine = {
         window.speechSynthesis.cancel()
         if (this.app) this.app.statusMessage = ""
         notifySpeechActivity(this.app)
-        this.emitFinish({ status: "cancelled", reason: "aborted" })
+        this.emitFinish({ status: "cancelled", reason: "aborted", speechMs: 0, cueNextItem: false })
     },
 
     handleOutputChange() {
@@ -867,6 +945,7 @@ const services = {
         outputMonitor.stop()
         contentQueue.dispose()
         speechEngine.abort()
+        soundCues.dispose()
         this._clipboardSpeechContent = null
     },
     syncOutputInfo() {
@@ -886,6 +965,28 @@ const services = {
     },
     dismissOutputNotice() {
         speechEngine.clearNotice()
+    },
+    unlockSoundCues() {
+        return soundCues.unlock()
+    },
+    async previewParagraphCue() {
+        const ready = await soundCues.unlock()
+        if (!ready) return false
+        return soundCues.play("paragraph")
+    },
+    async previewReadingEndCue() {
+        const ready = await soundCues.unlock()
+        if (!ready) return false
+        return soundCues.playReadingEnd()
+    },
+    stopParagraphCue() {
+        soundCues.stop("paragraph")
+    },
+    stopReadingEndCue() {
+        soundCues.stop("reading-end")
+    },
+    stopSoundCues() {
+        soundCues.stop()
     },
     async updateLanguageListBySelectedTag(tag) {
         const self = this.app

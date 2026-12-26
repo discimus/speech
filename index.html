@@ -102,6 +102,44 @@
 
                         <hr class="t-border-light">
 
+                        <div class="setting-row">
+                            <div class="flex flex-col gap-0.5 min-w-0">
+                                <span id="paragraph-cue-label" class="text-sm font-semibold t-text-label">Sinal de novo parágrafo</span>
+                                <span class="text-xs t-text-muted font-medium">Toca um som curto ao passar para o próximo item da fila, exceto no primeiro.</span>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <button type="button" class="btn-secondary text-xs !min-h-0 !py-1.5 !px-2.5"
+                                    aria-label="Ouvir sinal de novo parágrafo" title="Ouvir sinal"
+                                    @click="previewParagraphCue">
+                                    <span class="material-symbols-rounded text-base select-none" aria-hidden="true">volume_up</span>
+                                    <span>Ouvir</span>
+                                </button>
+                                <button type="button" role="switch" class="switch" aria-labelledby="paragraph-cue-label"
+                                    :aria-checked="paragraphCue ? 'true' : 'false'" @click="toggleParagraphCue"></button>
+                            </div>
+                        </div>
+
+                        <hr class="t-border-light">
+
+                        <div class="setting-row">
+                            <div class="flex flex-col gap-0.5 min-w-0">
+                                <span id="reading-end-cue-label" class="text-sm font-semibold t-text-label">Sinal de fim da leitura</span>
+                                <span class="text-xs t-text-muted font-medium">Toca um som curto quando a leitura termina normalmente.</span>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <button type="button" class="btn-secondary text-xs !min-h-0 !py-1.5 !px-2.5"
+                                    aria-label="Ouvir sinal de fim da leitura" title="Ouvir sinal de fim"
+                                    @click="previewReadingEndCue">
+                                    <span class="material-symbols-rounded text-base select-none" aria-hidden="true">volume_up</span>
+                                    <span>Ouvir</span>
+                                </button>
+                                <button type="button" role="switch" class="switch" aria-labelledby="reading-end-cue-label"
+                                    :aria-checked="readingEndCue ? 'true' : 'false'" @click="toggleReadingEndCue"></button>
+                            </div>
+                        </div>
+
+                        <hr class="t-border-light">
+
                         <details class="disclosure">
                             <summary>
                                 <span class="material-symbols-rounded t-icon-accent text-lg">headphones</span>

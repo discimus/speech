@@ -90,6 +90,19 @@ tocando (se a fila estiver vazia, começa imediatamente). Não há mais modo pr�
   "Adicionar à fila" os trechos entram no fim; com "Ler agora" a fila é substituída e os trechos
   tocam em sequência; duplicados são ignorados por trecho. Permanece no estado salvo até ser
   alternado manualmente.
+- **Sinal de novo parágrafo:** ativo por padrão e configurável em Configurações (persistido em
+  `localStorage`), com botão para ouvir o sinal. Um som curto e suave é sintetizado pelo próprio app e
+  tocado uma única vez antes de cada item que sucede outro item concluído, depois que a saída de áudio
+  está pronta. O primeiro item de cada execução, pausas/retomadas, repetições, retentativas e trocas de
+  trecho não recebem sinal. Para evitar rajadas em listas curtas, o sinal só toca se o item anterior
+  tiver sido efetivamente falado por pelo menos 2 segundos (pausas e esperas não contam). Se o navegador
+  bloquear o áudio, o sinal é omitido e a leitura continua normalmente.
+- **Sinal de fim da leitura:** opção independente em Configurações (persistida em `localStorage`), ligada
+  por padrão e com botão para ouvir. É um motivo curto de duas notas descendentes, distinto do sinal de
+  parágrafo, tocado uma única vez quando a leitura termina normalmente — inclusive para um item único ou
+  um "Ler agora" avulso. Não toca entre itens, em pausa, parada, cancelamento ou falha, e é interrompido
+  se uma nova leitura começar. Para quem já tinha desligado o sinal de parágrafo, a nova opção começa
+  desligada até ser ativada manualmente.
 - **Parar:** interrompe a reprodução e limpa a fila ("Parar tudo" quando há mais de um item).
 - **Ler agora** substitui a fila atual; **Adicionar à fila** preserva os itens existentes.
 - **Auto-falar ao focar:** lê a área de transferência e empilha o conteúdo na fila (independentemente

@@ -5,6 +5,10 @@ import {
     PLAYBACK
 } from "./app.services.js"
 import { filterVoices } from "./app.voice-filter.js"
+import {
+    PARAGRAPH_CUE_STORAGE_KEY,
+    READING_END_CUE_STORAGE_KEY
+} from "./app.sound-cues.js"
 import { SHORTCUT_ACTION, resolveShortcut } from "./app.shortcuts.js"
 import {
     getVoiceSpeed,
@@ -26,6 +30,15 @@ function readStoredJson(key, fallback) {
     } catch {
         return fallback
     }
+}
+
+function readStoredReadingEndCue() {
+    const stored = localStorage.getItem(READING_END_CUE_STORAGE_KEY)
+    if (stored === 'true') return true
+    if (stored === 'false') return false
+    // Upgrading users who explicitly silenced paragraph cues should stay silent until
+    // they choose to enable the new end-of-reading signal.
+    return localStorage.getItem(PARAGRAPH_CUE_STORAGE_KEY) !== 'false'
 }
 
 function readStoredOutputPolicy() {
@@ -59,6 +72,8 @@ const appConfig = {
             favoriteVoices: JSON.parse(localStorage.getItem('speech_fav_voices')) || [],
             focusSpeak: localStorage.getItem('speech_focus_speak') === 'true',
             splitSegments: localStorage.getItem('speech_split_segments') !== 'false',
+            paragraphCue: localStorage.getItem(PARAGRAPH_CUE_STORAGE_KEY) !== 'false',
+            readingEndCue: readStoredReadingEndCue(),
             idleNoticeText: '',
             queueItems: [],
             queuePaused: false,
@@ -100,6 +115,7 @@ const appConfig = {
         this.applyTheme()
         this.applyCompact()
         this._initResponsiveLayout()
+        this._initSoundCueAudio()
         this.applyFocusSpeak()
         window.addEventListener('focus', this._onWindowFocus)
         window.addEventListener('keydown', this._onKeyDown)
@@ -108,6 +124,9 @@ const appConfig = {
         this._migrateLegacyVoiceSpeed()
     },
     beforeUnmount() {
+        if (typeof this._removeSoundCueUnlockListeners === 'function') {
+            this._removeSoundCueUnlockListeners()
+        }
         window.removeEventListener('focus', this._onWindowFocus)
         window.removeEventListener('keydown', this._onKeyDown)
         if (this._activityHandler) {
@@ -310,6 +329,14 @@ const appConfig = {
         },
         ignoreLinks(val) {
             localStorage.setItem('speech_ignore_links', val)
+        },
+        paragraphCue(val) {
+            localStorage.setItem(PARAGRAPH_CUE_STORAGE_KEY, String(val))
+            if (!val) services.stopParagraphCue()
+        },
+        readingEndCue(val) {
+            localStorage.setItem(READING_END_CUE_STORAGE_KEY, String(val))
+            if (!val) services.stopReadingEndCue()
         },
         outputPolicy(val) {
             localStorage.setItem('speech_output_policy', val)
@@ -672,6 +699,40 @@ const appConfig = {
         toggleSplitSegments() {
             this.splitSegments = !this.splitSegments
             localStorage.setItem('speech_split_segments', this.splitSegments)
+        },
+        toggleParagraphCue() {
+            this.paragraphCue = !this.paragraphCue
+            localStorage.setItem(PARAGRAPH_CUE_STORAGE_KEY, String(this.paragraphCue))
+            if (!this.paragraphCue) services.stopParagraphCue()
+        },
+        toggleReadingEndCue() {
+            this.readingEndCue = !this.readingEndCue
+            localStorage.setItem(READING_END_CUE_STORAGE_KEY, String(this.readingEndCue))
+            if (!this.readingEndCue) services.stopReadingEndCue()
+        },
+        async previewParagraphCue() {
+            await services.previewParagraphCue()
+        },
+        async previewReadingEndCue() {
+            await services.previewReadingEndCue()
+        },
+        _initSoundCueAudio() {
+            // Keep listening so a context suspended later by the OS can be resumed on
+            // the next interaction, not only on the first one after loading the page.
+            this._soundCueUnlockEvents = ['pointerdown', 'keydown', 'touchstart']
+            this._soundCueUnlockHandler = () => {
+                services.unlockSoundCues().catch(() => { })
+            }
+            for (const evt of this._soundCueUnlockEvents) {
+                window.addEventListener(evt, this._soundCueUnlockHandler, { capture: true, passive: true })
+            }
+        },
+        _removeSoundCueUnlockListeners() {
+            if (!this._soundCueUnlockHandler) return
+            for (const evt of this._soundCueUnlockEvents || []) {
+                window.removeEventListener(evt, this._soundCueUnlockHandler, { capture: true })
+            }
+            this._soundCueUnlockHandler = null
         },
         _clearIdleNotice() {
             clearTimeout(this._noticeTimer)

@@ -168,6 +168,71 @@ class FakeMediaDevices extends EventTarget {
     }
 }
 
+function createFakeCueAudioContextClass({ state = "running", endDelayMs = 4, onStart } = {}) {
+    const instances = []
+    const starts = []
+
+    class FakeCueAudioContext {
+        constructor() {
+            this.state = state
+            this.sampleRate = 48000
+            this.destination = {}
+            this.sources = []
+            this.bufferCount = 0
+            this.closed = false
+            instances.push(this)
+        }
+        createBuffer(channels, length, sampleRate) {
+            this.bufferCount++
+            const data = new Float32Array(length)
+            return {
+                length,
+                sampleRate,
+                duration: length / sampleRate,
+                copyToChannel(samples) { data.set(samples) },
+                getChannelData() { return data }
+            }
+        }
+        createBufferSource() {
+            const source = {
+                buffer: null,
+                onended: null,
+                started: false,
+                stopped: false,
+                connect() { },
+                disconnect() { },
+                start() {
+                    source.started = true
+                    starts.push(source)
+                    if (onStart) onStart(source)
+                    source.timer = setTimeout(() => {
+                        if (!source.stopped && source.onended) source.onended({})
+                    }, endDelayMs)
+                },
+                stop() {
+                    source.stopped = true
+                    clearTimeout(source.timer)
+                }
+            }
+            this.sources.push(source)
+            return source
+        }
+        resume() {
+            if (this.state !== "closed") this.state = "running"
+            return Promise.resolve()
+        }
+        close() {
+            this.closed = true
+            this.state = "closed"
+            return Promise.resolve()
+        }
+    }
+
+    FakeCueAudioContext.instances = instances
+    FakeCueAudioContext.starts = starts
+    return FakeCueAudioContext
+}
+
 function output(deviceId, label, groupId) {
     return { kind: "audiooutput", deviceId, label, groupId }
 }
@@ -203,6 +268,8 @@ function makeApp(overrides = {}) {
         speechContent: "",
         queueMode: false,
         queueItems: [],
+        paragraphCue: true,
+        readingEndCue: true,
         notifySpeechActivity() { },
         ...overrides
     }
@@ -215,7 +282,8 @@ function makeApp(overrides = {}) {
 function loadApp({
     synth = new FakeSpeechSynthesis(),
     mediaDevices = new FakeMediaDevices(chromeList()),
-    clipboard = {}
+    clipboard = {},
+    audioContext = undefined
 } = {}) {
     const store = new Map()
     const windowStub = {
@@ -224,6 +292,7 @@ function loadApp({
         addEventListener() { },
         removeEventListener() { }
     }
+    if (audioContext) windowStub.AudioContext = audioContext
     const context = vm.createContext({
         console,
         setTimeout,
@@ -250,8 +319,8 @@ function loadApp({
 }
 
 /** Engine wired to a fast monitor, a fake app and fresh fakes. */
-function createHarness({ appOverrides, mediaDevices, synth, engineTiming, clipboard } = {}) {
-    const loaded = loadApp({ synth, mediaDevices, clipboard })
+function createHarness({ appOverrides, mediaDevices, synth, engineTiming, clipboard, audioContext } = {}) {
+    const loaded = loadApp({ synth, mediaDevices, clipboard, audioContext })
     const app = makeApp(appOverrides)
     const monitor = loaded.createAudioOutputMonitor({
         timing: FAST_TIMING,
@@ -283,6 +352,7 @@ export {
     FakeMediaDevices,
     FakeSpeechSynthesis,
     chromeList,
+    createFakeCueAudioContextClass,
     createHarness,
     delay,
     loadApp,
