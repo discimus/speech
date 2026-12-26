@@ -63,6 +63,20 @@ test("queue pause action reflects idle, speaking and paused states", t => {
     assert.equal(manualPaused.accent, true)
 })
 
+test("choosing a voice keeps the voice list open", t => {
+    const loaded = loadApp()
+    t.after(() => loaded.services.dispose())
+    const methods = loaded.appConfig.methods
+    const calls = []
+    const ctx = {
+        selectVoice: voice => calls.push("select:" + voice.name),
+        closeVoiceList: () => calls.push("close")
+    }
+
+    methods.chooseVoice.call(ctx, { name: "Voz A" })
+    assert.deepEqual(calls, ["select:Voz A"])
+})
+
 test("window focus focuses the speak-now button when focus-speak is off and idle", t => {
     const loaded = loadApp()
     t.after(() => loaded.services.dispose())

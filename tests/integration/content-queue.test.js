@@ -301,6 +301,126 @@ test("replay is rejected while idle or paused", async t => {
     assert.deepEqual(h.synth.completed, ["Primeiro."])
 })
 
+test("selecting another voice during playback replays only the current chunk with the new voice", async t => {
+    const synth = new FakeSpeechSynthesis()
+    const h = createHarness({ synth })
+    t.after(h.dispose)
+
+    const voiceA = { name: "Voz A", lang: "pt-BR" }
+    const voiceB = { name: "Voz B", lang: "en-US" }
+    h.app.voice = voiceA
+
+    const sentences = [1, 2, 3].map(n => `Frase ${n} ${"conteudo ".repeat(14)}${n}.`)
+    const text = sentences.join(" ")
+    const chunks = h.splitSpeechChunks(text)
+    assert.equal(chunks.length, 3)
+
+    let hangSecond = true
+    synth.behavior = entry => {
+        if (entry.probe) return "ok"
+        if (entry.text === chunks[1] && hangSecond) {
+            hangSecond = false
+            return "hang"
+        }
+        return "ok"
+    }
+
+    h.queue.enqueue(text)
+    await waitFor(
+        () => synth.completed.length === 1 && synth.spoken.length === 2 &&
+            h.engine.playbackState === "speaking" && h.app.statusMessage === "On",
+        { message: "second chunk speaking" }
+    )
+    assert.equal(h.engine.queue.index, 1)
+
+    h.appConfig.methods.selectVoice.call(h.app, voiceB)
+    assert.equal(h.app.voice, voiceB)
+    assert.equal(h.queue.items[0].status, "speaking")
+    assert.equal(h.app.playbackProgress.current, 2, "progress stays on the replayed chunk")
+
+    await waitFor(
+        () => synth.completed.length === 3 && h.app.queueItems.every(item => item.status === "done"),
+        { message: "voice replay to finish remaining chunks" }
+    )
+
+    const audible = synth.log.filter(entry => !entry.probe)
+    assert.deepEqual(synth.completed, [chunks[0], chunks[1], chunks[2]])
+    assert.equal(audible.filter(entry => entry.text === chunks[0]).length, 1, "previous chunk is not repeated")
+    const chunk2Attempts = audible.filter(entry => entry.text === chunks[1])
+    assert.equal(chunk2Attempts.length, 2)
+    assert.equal(chunk2Attempts[0].voice, voiceA)
+    assert.equal(chunk2Attempts[1].voice, voiceB)
+    assert.equal(audible.find(entry => entry.text === chunks[2]).voice, voiceB)
+    assert.equal(h.queue.items.length, 1)
+})
+
+test("selecting the same voice during playback does not replay", async t => {
+    const synth = new FakeSpeechSynthesis()
+    const h = createHarness({ synth })
+    t.after(h.dispose)
+
+    const voiceA = { name: "Voz A", lang: "pt-BR" }
+    h.app.voice = voiceA
+    const sentences = [1, 2, 3].map(n => `Frase ${n} ${"conteudo ".repeat(14)}${n}.`)
+    const text = sentences.join(" ")
+    const chunks = h.splitSpeechChunks(text)
+    synth.behavior = entry => (!entry.probe && entry.text === chunks[1] ? "hang" : "ok")
+
+    h.queue.enqueue(text)
+    await waitFor(
+        () => synth.completed.length === 1 && synth.spoken.length === 2 && h.engine.playbackState === "speaking",
+        { message: "second chunk speaking" }
+    )
+    const spokenBefore = synth.spoken.length
+
+    h.appConfig.methods.selectVoice.call(h.app, { name: "Voz A", lang: "pt-BR" })
+    await delay(150)
+
+    assert.equal(synth.spoken.length, spokenBefore)
+    assert.equal(h.engine.queue.index, 1)
+    assert.equal(h.queue.items[0].status, "speaking")
+})
+
+test("selecting a voice while paused does not replay, and resume uses the new voice", async t => {
+    const synth = new FakeSpeechSynthesis()
+    const h = createHarness({ synth })
+    t.after(h.dispose)
+
+    const voiceA = { name: "Voz A", lang: "pt-BR" }
+    const voiceB = { name: "Voz B", lang: "en-US" }
+    h.app.voice = voiceA
+    let hangFirst = true
+    synth.behavior = entry => {
+        if (entry.probe) return "ok"
+        if (hangFirst) {
+            hangFirst = false
+            return "hang"
+        }
+        return "ok"
+    }
+
+    h.queue.enqueue("Fala pausada.")
+    await waitFor(
+        () => h.engine.playbackState === "speaking" && synth.spoken.length === 1,
+        { message: "speech speaking" }
+    )
+    assert.equal(h.queue.pauseQueue(), true)
+    const spokenBefore = synth.spoken.length
+
+    h.appConfig.methods.selectVoice.call(h.app, voiceB)
+    await delay(150)
+
+    assert.equal(h.app.voice, voiceB)
+    assert.equal(synth.spoken.length, spokenBefore)
+    assert.equal(h.engine.playbackState, "paused")
+
+    assert.equal(h.queue.resumeQueue(), true)
+    await waitQueueFinished(h, 1)
+    assert.deepEqual(synth.completed, ["Fala pausada."])
+    const lastAudible = synth.log.filter(entry => !entry.probe).at(-1)
+    assert.equal(lastAudible.voice, voiceB)
+})
+
 test("rewinding a completed item replays it and every following item in order", async t => {
     const h = createHarness()
     t.after(h.dispose)

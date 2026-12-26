@@ -598,7 +598,12 @@ const appConfig = {
             return this.voices.filter(v => this.favoriteVoices.includes(v.name))
         },
         selectVoice(voice) {
+            const currentName = this.voice ? this.voice.name : null
+            const nextName = voice ? voice.name : null
             this.voice = voice
+            if (nextName && nextName !== currentName && this.statusMessage === 'On') {
+                services.replayCurrentChunk()
+            }
         },
         getLangGroupName(lang) {
             const base = lang.split(/[-_]/)[0].toLowerCase()
@@ -817,7 +822,6 @@ const appConfig = {
         },
         chooseVoice(voice) {
             this.selectVoice(voice)
-            this.closeVoiceList()
         },
         toggleSettings() {
             this.settingsOpen = !this.settingsOpen

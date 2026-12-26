@@ -271,9 +271,9 @@ const speechEngine = {
         return true
     },
 
-    // Restarts the current request from its first chunk without changing queue history.
+    // Restarts the current request (or only its current chunk) without changing queue history.
     // The current contentQueue item stays "speaking" until the replay finishes normally.
-    replayCurrent() {
+    replayCurrent({ fromStart = true } = {}) {
         if (!this.queue || this.paused) return false
         const generation = ++this.generation
         this.cancelWait()
@@ -285,11 +285,13 @@ const speechEngine = {
         this.failureRetries = 0
         this.active = true
         this.clearNotice()
-        this.queue.index = 0
-        if (this.app) {
-            this.app.playbackProgress = this.queue.chunks.length > 1
-                ? { current: 1, total: this.queue.chunks.length }
-                : null
+        if (fromStart) {
+            this.queue.index = 0
+            if (this.app) {
+                this.app.playbackProgress = this.queue.chunks.length > 1
+                    ? { current: 1, total: this.queue.chunks.length }
+                    : null
+            }
         }
         this.setState(PLAYBACK.PROBING)
         window.speechSynthesis.cancel()
@@ -298,6 +300,10 @@ const speechEngine = {
             this.runQueue(generation)
         })
         return true
+    },
+
+    replayCurrentChunk() {
+        return this.replayCurrent({ fromStart: false })
     },
 
     setState(state) {
@@ -1032,6 +1038,9 @@ const services = {
     },
     replayCurrentSpeech() {
         return speechEngine.replayCurrent()
+    },
+    replayCurrentChunk() {
+        return speechEngine.replayCurrentChunk()
     },
     retryLastFailedSpeech() {
         const failedId = contentQueue.lastFailedId
