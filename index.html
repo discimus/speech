@@ -275,7 +275,7 @@
 
                 <section class="flex flex-col gap-2">
                     <div class="submission-actions">
-                        <button type="button" @click="speakNow" :disabled="!canSubmit"
+                        <button ref="speakNowButton" type="button" @click="speakNow" :disabled="!canSubmit"
                             :class="isPlaying || queuePaused ? 'btn-ghost' : 'btn-primary'"
                             class="action-btn min-h-[3rem] text-sm sm:text-base"
                             :title="hasText ? (isPlaying ? 'Interromper a leitura atual, limpar a fila e ler agora' : 'Ler agora (Ctrl + Enter)') : 'Colar da área de transferência e ler agora'">
@@ -328,7 +328,7 @@
 
                 <section v-if="transportVisible" class="transport-section" aria-label="Controles de reprodução">
                     <div class="transport-row">
-                        <button v-if="queuePauseAction" type="button" @click="toggleQueuePause"
+                        <button v-if="queuePauseAction" ref="pauseResumeButton" type="button" @click="toggleQueuePause"
                             class="btn-primary transport-btn min-h-[3rem] text-base"
                             :title="queuePauseAction.title"
                             :aria-label="queuePauseAction.title">

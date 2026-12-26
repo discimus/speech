@@ -63,6 +63,144 @@ test("queue pause action reflects idle, speaking and paused states", t => {
     assert.equal(manualPaused.accent, true)
 })
 
+test("window focus focuses the speak-now button when focus-speak is off and idle", t => {
+    const loaded = loadApp()
+    t.after(() => loaded.services.dispose())
+    const methods = loaded.appConfig.methods
+    const calls = []
+
+    const ctx = {
+        _hasOpenOverlay: methods._hasOpenOverlay,
+        _focusSpeakNowButton: methods._focusSpeakNowButton,
+        _focusPauseButton: methods._focusPauseButton,
+        focusSpeak: false,
+        showShortcuts: false,
+        voiceListOpen: false,
+        languageListOpen: false,
+        settingsOpen: false,
+        queueSheetOpen: false,
+        isPlaying: false,
+        queueRemainingCount: 0,
+        $refs: {
+            speakNowButton: {
+                disabled: false,
+                focus(options) { calls.push(options) }
+            }
+        }
+    }
+
+    methods._onWindowFocus.call(ctx)
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].preventScroll, true)
+
+    for (const overlay of ["showShortcuts", "voiceListOpen", "languageListOpen", "settingsOpen", "queueSheetOpen"]) {
+        const blocked = { ...ctx, [overlay]: true, $refs: { speakNowButton: { disabled: false, focus: () => calls.push("blocked") } } }
+        methods._onWindowFocus.call(blocked)
+    }
+    for (const active of [{ isPlaying: true }, { queueRemainingCount: 1 }]) {
+        const blocked = { ...ctx, ...active, $refs: { speakNowButton: { disabled: false, focus: () => calls.push("blocked") } } }
+        methods._onWindowFocus.call(blocked)
+    }
+    const disabled = { ...ctx, $refs: { speakNowButton: { disabled: true, focus: () => calls.push("disabled") } } }
+    methods._onWindowFocus.call(disabled)
+    methods._onWindowFocus.call({ ...ctx, $refs: {} })
+
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].preventScroll, true)
+})
+
+test("window focus focuses the pause button while audio is active when focus-speak is off", t => {
+    const loaded = loadApp()
+    t.after(() => loaded.services.dispose())
+    const methods = loaded.appConfig.methods
+    const calls = []
+
+    const ctx = {
+        _hasOpenOverlay: methods._hasOpenOverlay,
+        _focusPauseButton: methods._focusPauseButton,
+        _focusSpeakNowButton: methods._focusSpeakNowButton,
+        focusSpeak: false,
+        showShortcuts: false,
+        voiceListOpen: false,
+        languageListOpen: false,
+        settingsOpen: false,
+        queueSheetOpen: false,
+        isPlaying: true,
+        queueRemainingCount: 1,
+        $refs: {
+            speakNowButton: { disabled: false, focus: () => calls.push({ tag: "speak-now", preventScroll: false }) },
+            pauseResumeButton: {
+                disabled: false,
+                focus: options => calls.push({ tag: "pause", preventScroll: Boolean(options && options.preventScroll) })
+            }
+        }
+    }
+
+    methods._onWindowFocus.call(ctx)
+    assert.deepEqual(calls, [{ tag: "pause", preventScroll: true }])
+})
+
+test("starting audio focuses the pause button only when focus-speak is off", t => {
+    const loaded = loadApp()
+    t.after(() => loaded.services.dispose())
+    const methods = loaded.appConfig.methods
+    const calls = []
+    const makeCtx = overrides => ({
+        focusSpeak: false,
+        showShortcuts: false,
+        voiceListOpen: false,
+        languageListOpen: false,
+        settingsOpen: false,
+        queueSheetOpen: false,
+        _hasOpenOverlay: methods._hasOpenOverlay,
+        _focusPauseButton: methods._focusPauseButton,
+        _schedulePauseFocus: methods._schedulePauseFocus,
+        $nextTick: fn => fn(),
+        $refs: {
+            pauseResumeButton: {
+                disabled: false,
+                focus: options => calls.push({ tag: "pause", preventScroll: Boolean(options && options.preventScroll) })
+            }
+        },
+        ...overrides
+    })
+    const watch = loaded.appConfig.watch.statusMessage
+
+    watch.call(makeCtx(), "On")
+    assert.deepEqual(calls, [{ tag: "pause", preventScroll: true }])
+
+    watch.call(makeCtx(), "")
+    watch.call(makeCtx({
+        focusSpeak: true,
+        $refs: { pauseResumeButton: { disabled: false, focus: () => calls.push({ tag: "focus-speak-on", preventScroll: false }) } }
+    }), "On")
+    watch.call(makeCtx({
+        settingsOpen: true,
+        $refs: { pauseResumeButton: { disabled: false, focus: () => calls.push({ tag: "overlay", preventScroll: false }) } }
+    }), "On")
+    watch.call(makeCtx({
+        $refs: { pauseResumeButton: { disabled: true, focus: () => calls.push({ tag: "disabled", preventScroll: false }) } }
+    }), "On")
+    watch.call(makeCtx({ $refs: {} }), "On")
+
+    assert.equal(calls.length, 1)
+})
+
+test("window focus keeps clipboard auto-speak without focusing speak-now when enabled", t => {
+    const loaded = loadApp()
+    t.after(() => loaded.services.dispose())
+    const methods = loaded.appConfig.methods
+    const calls = []
+
+    methods._onWindowFocus.call({
+        focusSpeak: true,
+        _markUserActivity: () => calls.push("activity"),
+        $refs: { speakNowButton: { disabled: false, focus: () => calls.push("focus") } }
+    })
+
+    assert.deepEqual(calls, ["activity"])
+})
+
 test("retrying state is exposed as a warning status while playback stays active", t => {
     const loaded = loadApp()
     t.after(() => loaded.services.dispose())

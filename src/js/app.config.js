@@ -321,6 +321,10 @@ const appConfig = {
             if (!this.voiceSelectionReady) return
             localStorage.setItem('speech_voice', val ? val.name : '')
             this._migrateLegacyVoiceSpeed()
+        },
+        statusMessage(val) {
+            if (val !== 'On' || this.focusSpeak) return
+            this._schedulePauseFocus()
         }
     },
     methods: {
@@ -824,10 +828,43 @@ const appConfig = {
         toggleShortcutsModal() {
             this.showShortcuts = !this.showShortcuts
         },
+        _hasOpenOverlay() {
+            return Boolean(this.showShortcuts || this.voiceListOpen || this.languageListOpen ||
+                this.settingsOpen || this.queueSheetOpen)
+        },
+        _focusSpeakNowButton() {
+            const button = this.$refs && this.$refs.speakNowButton
+            if (!button || button.disabled || typeof button.focus !== 'function') return false
+            button.focus({ preventScroll: true })
+            return true
+        },
+        _focusPauseButton() {
+            if (this.focusSpeak || this._hasOpenOverlay()) return false
+            const button = this.$refs && this.$refs.pauseResumeButton
+            if (!button || button.disabled || typeof button.focus !== 'function') return false
+            button.focus({ preventScroll: true })
+            return true
+        },
+        _schedulePauseFocus() {
+            if (this.focusSpeak) return
+            if (typeof this.$nextTick === 'function') {
+                this.$nextTick(() => this._focusPauseButton())
+            } else {
+                this._focusPauseButton()
+            }
+        },
         _onWindowFocus() {
-            if (!this.focusSpeak) return
-            this._markUserActivity(true)
-            services.speakFromClipboard()
+            if (this.focusSpeak) {
+                this._markUserActivity(true)
+                services.speakFromClipboard()
+                return
+            }
+            if (this._hasOpenOverlay()) return
+            if (this.isPlaying || this.queueRemainingCount > 0) {
+                this._focusPauseButton()
+                return
+            }
+            this._focusSpeakNowButton()
         },
         getFlagEmoji(countryCode) {
             const codePoints = countryCode
